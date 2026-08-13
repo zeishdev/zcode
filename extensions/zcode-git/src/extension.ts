@@ -100,6 +100,46 @@ function normalizeGitUrl(raw: string): string {
   return url.replace(/\/+$/, '');
 }
 
+/**
+ * Support shareable browser links such as `/#https://github.com/org/repo`.
+ *
+ * The fragment is deliberately consumed before cloning so a reload cannot
+ * clone the same repository again. Only public HTTPS repository URLs are
+ * accepted here; credentials and query parameters stay out of share links.
+ */
+function repositoryUrlFromHash(): string | undefined {
+  try {
+    const rawHash = globalThis.location?.hash ?? '';
+    if (!rawHash || rawHash === '#') return undefined;
+
+    let raw = rawHash.slice(1).trim();
+    if (!raw || !/^https?:\/\//i.test(raw)) return undefined;
+    try {
+      raw = decodeURIComponent(raw);
+    } catch {
+      return undefined;
+    }
+
+    const normalized = normalizeGitUrl(raw);
+    if (!/^https:\/\//i.test(normalized)) return undefined;
+    const url = new URL(normalized);
+    if (url.username || url.password || url.search || url.hash) return undefined;
+    if (!url.hostname || !url.pathname || url.pathname === '/') return undefined;
+
+    // Remove the fragment before the asynchronous clone begins. This makes
+    // the handoff one-shot while keeping the useful query string intact.
+    const location = globalThis.location;
+    if (location?.href && globalThis.history?.replaceState) {
+      const clean = new URL(location.href);
+      clean.hash = '';
+      globalThis.history.replaceState(null, '', clean.toString());
+    }
+    return normalized;
+  } catch {
+    return undefined;
+  }
+}
+
 function validateGitUrl(raw: string): string | undefined {
   const t = raw.trim();
   if (!t) return 'URL required';
@@ -854,6 +894,12 @@ export function activate(context: vscode.ExtensionContext): void {
         () => undefined,
         () => undefined,
       );
+
+      const hashRepository = repositoryUrlFromHash();
+      if (hashRepository) {
+        await openRepository(hashRepository);
+        return;
+      }
 
       const list = await a.listWorkspaces();
       const active = activeWorkspaceId() || 'default';
