@@ -12,6 +12,7 @@ pnpm --filter @zcode/cli build
 pnpm --filter @zcode/web build
 pnpm --filter zcode-browser-fs build
 pnpm --filter zcode-git build
+pnpm --filter zcode-welcome build
 pnpm --filter @zcode/workbench build
 
 if [[ ! -f dist/vscode-web/out/vs/loader.js ]]; then

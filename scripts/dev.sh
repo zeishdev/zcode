@@ -124,6 +124,7 @@ if [[ "${ZCODE_DEV_SKIP_BUILD:-0}" != "1" ]]; then
     --filter=@zcode/workbench... \
     --filter=zcode-browser-fs... \
     --filter=zcode-git... \
+    --filter=zcode-welcome... \
     --filter=zcode-diagnostics... \
     --filter=zcode-runtime-core... \
     --filter=zcode-runtime-python... \
@@ -145,6 +146,7 @@ CLI="apps/cli/dist/cli.js"
 for ext in \
   zcode-browser-fs \
   zcode-git \
+  zcode-welcome \
   zcode-runtime-core \
   zcode-runtime-python \
   zcode-runtime-node

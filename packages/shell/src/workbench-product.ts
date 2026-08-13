@@ -89,6 +89,7 @@ export interface BuildWorkbenchProductInput {
 
 /** ZCode product extensions under /extensions/* */
 const ZCODE_PRODUCT_EXTENSIONS = [
+  '/extensions/zcode-welcome',
   '/extensions/zcode-browser-fs',
   '/extensions/zcode-git',
   '/extensions/zcode-diagnostics',
@@ -144,7 +145,8 @@ export function configurationDefaultsForMode(
     'security.workspace.trust.enabled': false,
     'security.workspace.trust.startupPrompt': 'never',
     // Empty browser workspace — Welcome / Open Repository, not a fake README seed
-    'workbench.startupEditor': 'welcomePage',
+    // zcode-welcome owns the startup surface; do not open VS Code's Getting Started page.
+    'workbench.startupEditor': 'none',
     // Built-in theme-defaults + seti (always available under /vscode/extensions)
     'workbench.iconTheme': ZCODE_THEME_DEFAULTS.iconTheme,
     'workbench.colorTheme': ZCODE_THEME_DEFAULTS.colorThemeDark,

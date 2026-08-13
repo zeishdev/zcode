@@ -36,8 +36,6 @@ if (typeof g.Buffer === 'undefined') g.Buffer = Buffer;
 
 const SCHEME = 'zcode-opfs';
 const LAST_WS_KEY = 'zcode.lastWorkspaceId';
-/** Skip auto welcome/clone prompt once per browser origin session after dismiss. */
-const SKIP_WELCOME_KEY = 'zcode.skipWelcomePrompt';
 
 function workspaceIdFromFolder(uri: vscode.Uri): string | undefined {
   const parts = uri.path.replace(/^\/+/, '').split('/').filter(Boolean);
@@ -144,8 +142,8 @@ function validateGitUrl(raw: string): string | undefined {
   const t = raw.trim();
   if (!t) return 'URL required';
   const normalized = normalizeGitUrl(t);
-  if (!/^https:\/\//i.test(normalized)) {
-    return 'Use an https:// URL (browser clone does not support SSH remotes)';
+  if (!/^https?:\/\//i.test(normalized)) {
+    return 'Use an http:// or https:// URL (browser clone does not support SSH remotes)';
   }
   try {
     const u = new URL(normalized);
@@ -946,32 +944,8 @@ export function activate(context: vscode.ExtensionContext): void {
         return;
       }
 
-      // Truly empty install — prompt to clone (unless user dismissed this session)
-      let skip = false;
-      try {
-        skip = globalThis.sessionStorage?.getItem(SKIP_WELCOME_KEY) === '1';
-      } catch {
-        /* ignore */
-      }
-      if (skip) return;
-
-      const choice = await vscode.window.showInformationMessage(
-        'Welcome to ZCode. Clone a git repository into this browser (files persist in OPFS / IndexedDB).',
-        'Open Repository…',
-        'Browse Projects…',
-        'Not now',
-      );
-      if (choice === 'Open Repository…') {
-        await openRepository();
-      } else if (choice === 'Browse Projects…') {
-        await manageProjects();
-      } else if (choice === 'Not now') {
-        try {
-          globalThis.sessionStorage?.setItem(SKIP_WELCOME_KEY, '1');
-        } catch {
-          /* ignore */
-        }
-      }
+      // zcode-welcome owns the empty-workspace startup surface.
+      return;
     } catch (err) {
       console.warn('[zcode-git] startup flow', err);
     }
@@ -1033,10 +1007,10 @@ export function activate(context: vscode.ExtensionContext): void {
       }
     }),
     // Return promise so command stays active until clone finishes
-    vscode.commands.registerCommand('zcode.git.openRepository', () => openRepository()),
-    vscode.commands.registerCommand('zcode.git.clone', () => openRepository()),
+    vscode.commands.registerCommand('zcode.git.openRepository', (url?: string) => openRepository(url)),
+    vscode.commands.registerCommand('zcode.git.clone', (url?: string) => openRepository(url)),
     // Welcome "Open Repository..." → ZCode clone (not Microsoft Remote Hub)
-    vscode.commands.registerCommand('remoteHub.openRepository', () => openRepository()),
+    vscode.commands.registerCommand('remoteHub.openRepository', (url?: string) => openRepository(url)),
     vscode.commands.registerCommand('zcode.git.manageProjects', () => manageProjects()),
     vscode.commands.registerCommand(
       'zcode.git.openProject',

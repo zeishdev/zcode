@@ -165,6 +165,18 @@ importers:
         specifier: ^5.8.3
         version: 5.9.3
 
+  extensions/zcode-welcome:
+    devDependencies:
+      '@types/vscode':
+        specifier: ^1.95.0
+        version: 1.125.0
+      esbuild:
+        specifier: ^0.25.5
+        version: 0.25.12
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
+
   packages/auth: {}
 
   packages/browser-agent:

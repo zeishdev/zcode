@@ -43,6 +43,7 @@ log "build workbench + extensions + debug SPA"
 pnpm --filter @zcode/workbench build
 pnpm --filter zcode-browser-fs build
 pnpm --filter zcode-git build
+pnpm --filter zcode-welcome build
 pnpm --filter zcode-diagnostics build
 pnpm --filter @zcode/web build
 bash "${ROOT}/scripts/fetch-theme-extensions.sh"
@@ -75,7 +76,7 @@ NODE
 fi
 
 log "stage /extensions (zcode-* package.json + dist only, no node_modules)"
-for name in zcode-browser-fs zcode-git zcode-diagnostics; do
+for name in zcode-welcome zcode-browser-fs zcode-git zcode-diagnostics; do
   src="${ROOT}/extensions/${name}"
   dst="${STAGE}/extensions/${name}"
   mkdir -p "${dst}/dist/web"

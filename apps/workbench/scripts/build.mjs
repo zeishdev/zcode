@@ -50,6 +50,7 @@ try {
 }
 
 const zcodeCoreExtensions = [
+  { path: '/extensions/zcode-welcome' },
   { path: '/extensions/zcode-browser-fs' },
   { path: '/extensions/zcode-git' },
   { path: '/extensions/zcode-diagnostics' },
@@ -93,7 +94,8 @@ const defaultProduct = {
     configurationDefaults: {
       'security.workspace.trust.enabled': false,
       'security.workspace.trust.startupPrompt': 'never',
-      'workbench.startupEditor': 'welcomePage',
+      // zcode-welcome owns the startup surface; do not open VS Code's Getting Started page.
+      'workbench.startupEditor': 'none',
       ...themeConfigurationDefaults,
       'files.exclude': {
         '**/.git': true,
@@ -749,6 +751,7 @@ writeFileSync(join(dist, 'bootstrap.js'), bootstrap);
 const extRoot = join(monorepo, 'extensions');
 const extOut = join(dist, 'extensions');
 const productExts = [
+  'zcode-welcome',
   'zcode-browser-fs',
   'zcode-git',
   'zcode-diagnostics',

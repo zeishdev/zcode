@@ -46,9 +46,10 @@ describe('buildWorkbenchCreateOptions', () => {
     assert.equal(o.connectionReady, true);
   });
 
-  it('embeds default builtin extension paths including diagnostics + language packs', () => {
+  it('embeds the ZCode welcome extension and language packs', () => {
     const o = buildWorkbenchCreateOptions({ mode: 'browser' });
     const paths = o.additionalBuiltinExtensions?.map((e) => e.path) ?? [];
+    assert.ok(paths.includes('/extensions/zcode-welcome'));
     assert.ok(paths.includes('/extensions/zcode-browser-fs'));
     assert.ok(paths.includes('/extensions/zcode-git'));
     assert.ok(paths.includes('/extensions/zcode-diagnostics'));
@@ -65,6 +66,7 @@ describe('buildWorkbenchCreateOptions', () => {
     assert.ok(paths.includes('/extensions/kotlin'));
     assert.ok(paths.includes('/extensions/solidity'));
     assert.ok(paths.includes('/extensions/zig'));
+    assert.equal(o.productConfiguration.configurationDefaults?.['workbench.startupEditor'], 'none');
     // TextMate language packs (syntax highlighting)
     assert.ok(paths.includes('/vscode/extensions/javascript'));
     assert.ok(paths.includes('/vscode/extensions/typescript-basics'));
