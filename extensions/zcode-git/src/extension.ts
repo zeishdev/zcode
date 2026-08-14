@@ -221,6 +221,55 @@ function readLastWorkspaceId(): string | undefined {
   }
 }
 
+function readStartupRepository(): string | undefined {
+  for (const folder of vscode.workspace.workspaceFolders ?? []) {
+    if (folder.uri.scheme !== SCHEME) continue;
+    const workspaceId = workspaceIdFromFolder(folder.uri);
+    if (workspaceId?.startsWith('__zcode_repo__')) {
+      try {
+        const token = workspaceId.slice('__zcode_repo__'.length).replace(/-/g, '+').replace(/_/g, '/');
+        const padded = token + '='.repeat((4 - (token.length % 4)) % 4);
+        const bytes = Uint8Array.from(atob(padded), (character) => character.charCodeAt(0));
+        const value = new TextDecoder().decode(bytes).trim();
+        if (value) return value;
+      } catch {
+        /* malformed startup workspace token is ignored */
+      }
+    }
+    try {
+      const value = new URLSearchParams(folder.uri.query).get('zcodeRepository')?.trim();
+      if (value) return value;
+    } catch {
+      /* malformed workspace query is ignored */
+    }
+  }
+
+  const configured = vscode.workspace
+    .getConfiguration('zcode')
+    .get<string>('startupRepository')
+    ?.trim();
+  if (configured) return configured;
+  try {
+    const value = globalThis.sessionStorage?.getItem('zcode.startupRepository')?.trim();
+    if (value) {
+      globalThis.sessionStorage?.removeItem('zcode.startupRepository');
+      return value;
+    }
+  } catch {
+    /* private browsing can disable session storage */
+  }
+  try {
+    const value = globalThis.localStorage?.getItem('zcode.startupRepository')?.trim();
+    if (value) {
+      globalThis.localStorage?.removeItem('zcode.startupRepository');
+      return value;
+    }
+  } catch {
+    /* private browsing can disable local storage */
+  }
+  return undefined;
+}
+
 function writeLastWorkspaceId(id: string): void {
   try {
     globalThis.localStorage?.setItem(LAST_WS_KEY, id);
@@ -412,6 +461,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   let refreshBusy = false;
   let openRepoBusy = false;
+  let startupRepositoryHandled = false;
 
   const ensureWorkspace = async (id: string): Promise<void> => {
     const a = await getAgent();
@@ -893,6 +943,15 @@ export function activate(context: vscode.ExtensionContext): void {
         () => undefined,
       );
 
+      // Workspace URI queries are only available after the provider/workspace
+      // has settled; reading them earlier races VS Code Web startup.
+      const configuredRepository = readStartupRepository();
+      if (configuredRepository) {
+        startupRepositoryHandled = true;
+        await openRepository(configuredRepository);
+        return;
+      }
+
       const hashRepository = repositoryUrlFromHash();
       if (hashRepository) {
         await openRepository(hashRepository);
@@ -944,7 +1003,7 @@ export function activate(context: vscode.ExtensionContext): void {
         return;
       }
 
-      // zcode-welcome owns the empty-workspace startup surface.
+      // The built-in Welcome page owns the empty-workspace startup surface.
       return;
     } catch (err) {
       console.warn('[zcode-git] startup flow', err);
@@ -1075,6 +1134,29 @@ export function activate(context: vscode.ExtensionContext): void {
       projectsTree.refresh();
     }),
   );
+
+  // The workbench page and web extension host do not share URL fragments.
+  // Receive the one-shot deep-link handoff over a same-origin channel.
+  try {
+    if (typeof BroadcastChannel !== 'undefined') {
+      const startupChannel = new BroadcastChannel('zcode.startup');
+      const onStartupMessage = (event: MessageEvent<{ type?: string; url?: string }>) => {
+        const url = event.data?.type === 'openRepository' ? event.data.url?.trim() : undefined;
+        if (!url || startupRepositoryHandled || validateGitUrl(url)) return;
+        startupRepositoryHandled = true;
+        void openRepository(url);
+      };
+      startupChannel.addEventListener('message', onStartupMessage);
+      context.subscriptions.push({
+        dispose: () => {
+          startupChannel.removeEventListener('message', onStartupMessage);
+          startupChannel.close();
+        },
+      });
+    }
+  } catch (err) {
+    console.warn('[zcode-git] startup repository channel unavailable', err);
+  }
 
   void refresh();
   const timer = setInterval(() => void refresh(), 8_000);

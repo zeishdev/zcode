@@ -50,7 +50,6 @@ try {
 }
 
 const zcodeCoreExtensions = [
-  { path: '/extensions/zcode-welcome' },
   { path: '/extensions/zcode-browser-fs' },
   { path: '/extensions/zcode-git' },
   { path: '/extensions/zcode-diagnostics' },
@@ -94,8 +93,8 @@ const defaultProduct = {
     configurationDefaults: {
       'security.workspace.trust.enabled': false,
       'security.workspace.trust.startupPrompt': 'never',
-      // zcode-welcome owns the startup surface; do not open VS Code's Getting Started page.
-      'workbench.startupEditor': 'none',
+      // The built-in Welcome page renders reliably on CDN-hosted VS Code Web.
+      'workbench.startupEditor': 'welcomePage',
       ...themeConfigurationDefaults,
       'files.exclude': {
         '**/.git': true,
@@ -506,6 +505,71 @@ const bootstrap = `/* ZCode workbench bootstrap — load VS Code Web + inject ex
   } catch (_) { /* ignore */ }
 
   window.product = withHostAuthority(window.product || {});
+  // The extension host does not inherit the workbench page's URL fragment.
+  // Pass a safe public repository URL through transient product defaults so
+  // zcode-git can consume hash repository links deterministically.
+  let startupRepository = '';
+  try {
+    const raw = (location.hash || '').slice(1).trim();
+    if (/^https?:\\/\\//i.test(raw)) {
+      const repo = new URL(decodeURIComponent(raw));
+      if (
+        (repo.protocol === 'http:' || repo.protocol === 'https:') &&
+        repo.hostname &&
+        repo.pathname !== '/' &&
+        !repo.username &&
+        !repo.password &&
+        !repo.search &&
+        !repo.hash
+      ) {
+        startupRepository = repo.toString().replace(/#$/, '');
+        history.replaceState(null, '', location.pathname + location.search);
+      }
+    }
+  } catch (_) { /* malformed fragments stay inert */ }
+  if (startupRepository) {
+    if (window.product.folderUri?.scheme === 'zcode-opfs') {
+      const startupBytes = Array.from(new TextEncoder().encode(startupRepository), (byte) =>
+        String.fromCharCode(byte),
+      ).join('');
+      const startupToken = btoa(startupBytes).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');
+      window.product.folderUri = {
+        ...window.product.folderUri,
+        path: '/workspace/__zcode_repo__' + startupToken,
+        query: 'zcodeRepository=' + encodeURIComponent(startupRepository),
+      };
+    }
+    try {
+      sessionStorage.setItem('zcode.startupRepository', startupRepository);
+    } catch (_) { /* private browsing can disable session storage */ }
+    try {
+      // localStorage is shared with the extension-host iframe; consume/remove
+      // this immediately in zcode-git so it remains a one-shot handoff.
+      localStorage.setItem('zcode.startupRepository', startupRepository);
+    } catch (_) { /* private browsing can disable local storage */ }
+    const topDefaults = window.product.configurationDefaults || {};
+    const nestedDefaults = window.product.productConfiguration?.configurationDefaults || {};
+    window.product.configurationDefaults = {
+      ...topDefaults,
+      'zcode.startupRepository': startupRepository,
+    };
+    if (window.product.productConfiguration) {
+      window.product.productConfiguration.configurationDefaults = {
+        ...nestedDefaults,
+        'zcode.startupRepository': startupRepository,
+      };
+    }
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        const channel = new BroadcastChannel('zcode.startup');
+        const message = { type: 'openRepository', url: startupRepository };
+        [0, 500, 1500, 3000].forEach((delay) => {
+          setTimeout(() => channel.postMessage(message), delay);
+        });
+        setTimeout(() => channel.close(), 5000);
+      }
+    } catch (_) { /* extension host can still use product/storage handoff */ }
+  }
   // Walkthrough / markdown webviews must load same-origin (not vscode-cdn.net).
   // Microsoft’s CDN blocks framing from non-Microsoft origins → “content is blocked”.
   const webviewEndpointPath =
@@ -751,7 +815,6 @@ writeFileSync(join(dist, 'bootstrap.js'), bootstrap);
 const extRoot = join(monorepo, 'extensions');
 const extOut = join(dist, 'extensions');
 const productExts = [
-  'zcode-welcome',
   'zcode-browser-fs',
   'zcode-git',
   'zcode-diagnostics',

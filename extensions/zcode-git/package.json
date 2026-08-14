@@ -168,6 +168,11 @@
           "default": "",
           "description": "isomorphic-git corsProxy base URL (empty = same-origin /git-proxy)"
         },
+        "zcode.startupRepository": {
+          "type": "string",
+          "default": "",
+          "description": "Transient repository URL supplied by a ZCode share link"
+        },
         "zcode.gitToken": {
           "type": "string",
           "default": "",
