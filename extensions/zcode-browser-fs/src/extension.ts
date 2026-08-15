@@ -25,6 +25,20 @@ function folderUriFor(workspaceId: string): vscode.Uri {
   return vscode.Uri.from({ scheme: SCHEME, path: `/workspace/${workspaceId}` });
 }
 
+function startupRepositoryFromFolder(uri: vscode.Uri): string | undefined {
+  const id = workspaceIdFromFolder(uri);
+  if (!id?.startsWith('__zcode_repo__')) return undefined;
+  try {
+    const token = id.slice('__zcode_repo__'.length).replace(/-/g, '+').replace(/_/g, '/');
+    const padded = token + '='.repeat((4 - (token.length % 4)) % 4);
+    const bytes = Uint8Array.from(atob(padded), (character) => character.charCodeAt(0));
+    const value = new TextDecoder().decode(bytes).trim();
+    return value || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Navigate so product.json re-opens folderUri for this workspace id (web fallback). */
 function reloadWithWorkspace(workspaceId: string): void {
   try {
@@ -62,6 +76,7 @@ export function activate(context: vscode.ExtensionContext): void {
     fsReadyResolve = r;
   });
   let fsReadyDone = false;
+  let startupCloneRequested = false;
 
   const ensureFs = async (): Promise<void> => {
     if (fsReadyDone) return;
@@ -150,6 +165,13 @@ export function activate(context: vscode.ExtensionContext): void {
         try {
           await prepareFolder(f.uri);
           await holder.provider.notifyTree(id, f.uri);
+          const repository = startupRepositoryFromFolder(f.uri);
+          if (repository && !startupCloneRequested) {
+            startupCloneRequested = true;
+            // zcode-git is activated by this command and receives the URL as
+            // an argument after the provider is fully registered.
+            void vscode.commands.executeCommand('zcode.git.openRepository', repository);
+          }
         } catch {
           holder.provider.notifyChanged(f.uri, vscode.FileChangeType.Changed);
         }
