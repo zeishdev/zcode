@@ -248,16 +248,17 @@ export function activate(context: vscode.ExtensionContext): void {
   );
 
   /** Ensure folder exists; strip leftover hello.* seed samples; never auto-seed. */
-  const prepareFolder = async (uri: vscode.Uri) => {
+  const prepareFolder = async (uri: vscode.Uri): Promise<boolean> => {
     await ensureFs();
     const id = workspaceIdFromFolder(uri) ?? 'default';
     if (await holder.provider.hasGit(id)) {
       await holder.provider.notifyTree(id, uri);
-      return;
+      return true;
     }
     // Remove dogfood hello.js / hello.py samples from older builds
     await holder.provider.clearSeedIfOnlySamples(id);
     await holder.provider.ensureWorkspaceRoot(id);
+    return false;
   };
 
   void (async () => {
@@ -275,17 +276,17 @@ export function activate(context: vscode.ExtensionContext): void {
       if (f.uri.scheme === SCHEME) {
         const id = workspaceIdFromFolder(f.uri) ?? 'default';
         try {
-          await prepareFolder(f.uri);
+          const alreadyCloned = await prepareFolder(f.uri);
           await holder.provider.notifyTree(id, f.uri);
           const repository = startupRepositoryFromFolder(f.uri);
-          if (repository && !startupCloneRequested) {
+          if (repository && !alreadyCloned && !startupCloneRequested) {
             startupCloneRequested = true;
             status.set({ phase: 'cloning', message: 'Cloning repository…' });
             // zcode-git is activated by this command and receives the URL as
             // an argument after the provider is fully registered.
             void vscode.commands.executeCommand('zcode.git.openRepository', repository);
           }
-          if (!repository) await inspectFolderStatus(f.uri);
+          if (!repository || alreadyCloned) await inspectFolderStatus(f.uri);
         } catch {
           holder.provider.notifyChanged(f.uri, vscode.FileChangeType.Changed);
         }

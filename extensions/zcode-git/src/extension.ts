@@ -707,6 +707,17 @@ export function activate(context: vscode.ExtensionContext): void {
             progress.report({ message: 'starting git agent…' });
             const a = await withTimeout(getAgent(), 15_000, 'git agent init');
 
+            // Reuse an existing workspace already cloned from this URL instead of
+            // re-cloning every time (e.g. reopening from the Recent list or a
+            // startup deep link, which only carry the repo URL, not its workspace id).
+            const existing = (await a.listWorkspaces()).find(
+              (w) => w.origin && normalizeGitUrl(w.origin) === url,
+            );
+            if (existing) {
+              progress.report({ message: 'reopening existing workspace…' });
+              return existing;
+            }
+
             // Always allocate a dedicated workspace so projects don't overwrite each other
             const preferred = slugFromRepoName(shortName);
             const workspaceId = await allocateWorkspaceId(a, preferred);
