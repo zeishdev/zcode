@@ -56,6 +56,8 @@ test -f extensions/github-vscode-theme/package.json || die "missing github-vscod
 log "stage product IDE at / (workbench host)"
 cp apps/workbench/dist/index.html "${STAGE}/"
 cp apps/workbench/dist/bootstrap.js "${STAGE}/"
+test -f apps/workbench/dist/wc-bridge.js || die "missing apps/workbench/dist/wc-bridge.js — WebContainer terminal would silently break"
+cp apps/workbench/dist/wc-bridge.js "${STAGE}/"
 # Product seed: ensure browser-mode capabilities for static production hosts
 if [[ -f apps/workbench/dist/product.json ]]; then
   node --input-type=module <<'NODE'
