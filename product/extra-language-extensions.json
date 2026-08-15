@@ -4,6 +4,7 @@
   "packs": [
     { "dest": "terraform", "publisher": "4ops", "name": "terraform", "version": "0.2.1", "note": "HCL Terraform .tf/.tfvars" },
     { "dest": "hcl", "publisher": "hashicorp", "name": "hcl", "version": "0.5.0", "note": "HCL .hcl" },
+    { "dest": "bazel", "publisher": "BazelBuild", "name": "vscode-bazel", "version": "0.14.0", "note": "Bazel BUILD / Starlark" },
     { "dest": "nix", "publisher": "bbenoist", "name": "Nix", "version": "1.0.1" },
     { "dest": "kotlin", "publisher": "mathiasfrohlich", "name": "Kotlin", "version": "1.7.1" },
     { "dest": "scala", "publisher": "scala-lang", "name": "scala", "version": "0.5.10" },

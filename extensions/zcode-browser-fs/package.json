@@ -47,7 +47,17 @@
         "command": "zcode.fs.openSpa",
         "title": "ZCode: Open Browser Git SPA"
       }
-    ]
+    ],
+    "views": {
+      "explorer": [
+        {
+          "id": "zcode.workspaceStatus",
+          "name": "Workspace Status",
+          "when": "zcode.workspaceStatusVisible",
+          "visibility": "visible"
+        }
+      ]
+    }
   },
   "scripts": {
     "build": "node ./scripts/build.mjs",

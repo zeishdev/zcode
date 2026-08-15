@@ -4,7 +4,7 @@
 # Pages layout (product):
 #   /                 → VS Code Web workbench (apps/workbench)
 #   /vscode/*         → staged vscode-web static (dogfood AMD if owned >25MiB)
-#   /extensions/*     → zcode-* web extensions (package.json + dist only)
+#   /extensions/*     → ZCode, theme, icon, and language web extensions
 #   /debug/*          → optional git SPA dogfood (apps/web)
 #   /git-proxy/*      → Pages Function (same-origin)
 #
@@ -43,6 +43,7 @@ log "build workbench + extensions + debug SPA"
 pnpm --filter @zcode/workbench build
 pnpm --filter zcode-browser-fs build
 pnpm --filter zcode-git build
+pnpm --filter zcode-remote build
 pnpm --filter zcode-welcome build
 pnpm --filter zcode-diagnostics build
 pnpm --filter @zcode/web build
@@ -76,7 +77,7 @@ NODE
 fi
 
 log "stage /extensions (zcode-* package.json + dist only, no node_modules)"
-for name in zcode-welcome zcode-browser-fs zcode-git zcode-diagnostics; do
+for name in zcode-welcome zcode-browser-fs zcode-git zcode-remote zcode-diagnostics; do
   src="${ROOT}/extensions/${name}"
   dst="${STAGE}/extensions/${name}"
   mkdir -p "${dst}/dist/web"
@@ -87,6 +88,33 @@ for name in zcode-welcome zcode-browser-fs zcode-git zcode-diagnostics; do
     die "missing ${src}/dist/web/extension.js — build failed?"
   fi
 done
+
+# Marketplace language packs (full asset trees — grammars + language configs).
+# These are separate from /vscode/extensions: they come from Open VSX and must
+# be copied into the Pages tree or additionalBuiltinExtensions will point at
+# missing URLs (which silently disables syntax highlighting).
+log "stage /extensions language packs"
+while IFS=$'\t' read -r name _publisher _extension _version; do
+  [[ -n "${name}" ]] || continue
+  src="${ROOT}/extensions/${name}"
+  dst="${STAGE}/extensions/${name}"
+  [[ -f "${src}/package.json" ]] || die "missing ${src}/package.json — run scripts/fetch-theme-extensions.sh"
+  mkdir -p "${dst}"
+  if command -v rsync >/dev/null; then
+    rsync -a --delete \
+      --exclude '.zcode-fetched-version' \
+      --exclude '.zcode-source.json' \
+      --exclude 'node_modules' \
+      "${src}/" "${dst}/"
+  else
+    cp -R "${src}/." "${dst}/"
+    rm -rf "${dst}/node_modules"
+    rm -f "${dst}/.zcode-fetched-version" "${dst}/.zcode-source.json"
+  fi
+done < <(node -e '
+const m = require(process.argv[1]);
+for (const p of m.packs || []) console.log([p.dest, p.publisher, p.name, p.version].join("\t"));
+' "${ROOT}/product/extra-language-extensions.json")
 
 # Theme/icon marketplace extensions (full asset trees — icons + theme JSON)
 log "stage /extensions theme defaults (vscode-icons, github-vscode-theme)"
@@ -206,7 +234,7 @@ cat > "${STAGE}/_headers" <<'EOF'
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   Cross-Origin-Opener-Policy: same-origin-allow-popups
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https: wss: blob:; worker-src 'self' blob:; frame-src 'self' https:; object-src 'none'; base-uri 'self'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline' blob: https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https: wss: blob:; worker-src 'self' blob:; frame-src 'self' https:; object-src 'none'; base-uri 'self'
 
 /vscode/*
   Cache-Control: public, max-age=86400, immutable

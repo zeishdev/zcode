@@ -8,6 +8,66 @@ import * as vscode from 'vscode';
 import { IdbFileSystemProvider } from './idb-provider.js';
 
 const SCHEME = 'zcode-opfs';
+const STATUS_CHANNEL = 'zcode.workspace.status';
+
+type WorkspaceStatus = {
+  phase: 'preparing' | 'connecting' | 'cloning' | 'empty' | 'ready' | 'error';
+  message: string;
+};
+
+class WorkspaceStatusItem extends vscode.TreeItem {
+  constructor(status: WorkspaceStatus) {
+    super(status.message, vscode.TreeItemCollapsibleState.None);
+    this.description = status.phase;
+    this.iconPath = new vscode.ThemeIcon(
+      status.phase === 'error'
+        ? 'error'
+        : status.phase === 'ready'
+          ? 'check'
+          : status.phase === 'empty'
+            ? 'folder-opened'
+            : 'sync~spin',
+    );
+    this.tooltip = 'ZCode workspace status';
+  }
+}
+
+class WorkspaceStatusProvider implements vscode.TreeDataProvider<WorkspaceStatusItem> {
+  private readonly _onDidChange = new vscode.EventEmitter<WorkspaceStatusItem[] | undefined>();
+  readonly onDidChangeTreeData = this._onDidChange.event;
+  private status: WorkspaceStatus = {
+    phase: 'preparing',
+    message: 'Preparing browser workspace…',
+  };
+  private visible = true;
+
+  constructor() {
+    void vscode.commands.executeCommand('setContext', 'zcode.workspaceStatusVisible', true);
+  }
+
+  set(status: WorkspaceStatus, visible = status.phase !== 'ready') {
+    this.status = status;
+    this.visible = visible;
+    void vscode.commands.executeCommand(
+      'setContext',
+      'zcode.workspaceStatusVisible',
+      visible,
+    );
+    this._onDidChange.fire(undefined);
+  }
+
+  get phase(): WorkspaceStatus['phase'] {
+    return this.status.phase;
+  }
+
+  getTreeItem(element: WorkspaceStatusItem): vscode.TreeItem {
+    return element;
+  }
+
+  getChildren(): WorkspaceStatusItem[] {
+    return this.visible ? [new WorkspaceStatusItem(this.status)] : [];
+  }
+}
 
 function workspaceIdFromFolder(uri: vscode.Uri): string | undefined {
   const parts = uri.path.replace(/^\/+/, '').split('/').filter(Boolean);
@@ -66,6 +126,58 @@ async function refreshExplorer(): Promise<void> {
 }
 
 export function activate(context: vscode.ExtensionContext): void {
+  const status = new WorkspaceStatusProvider();
+  try {
+    const saved = globalThis.sessionStorage?.getItem('zcode.workspace.status');
+    if (saved) {
+      const parsed = JSON.parse(saved) as WorkspaceStatus;
+      if (parsed.phase && parsed.message) status.set(parsed, parsed.phase !== 'ready');
+    }
+  } catch {
+    /* private browsing or malformed transient status */
+  }
+  context.subscriptions.push(
+    status,
+    vscode.window.createTreeView('zcode.workspaceStatus', {
+      treeDataProvider: status,
+      showCollapseAll: false,
+    }),
+  );
+
+  const statusChannel =
+    typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(STATUS_CHANNEL) : undefined;
+  if (statusChannel) {
+    statusChannel.onmessage = (event: MessageEvent<WorkspaceStatus>) => {
+      const incoming = event.data;
+      if (!incoming?.phase || !incoming.message) return;
+      status.set(incoming, incoming.phase !== 'ready');
+    };
+    context.subscriptions.push({ dispose: () => statusChannel.close() });
+  }
+
+  const inspectFolderStatus = async (uri: vscode.Uri): Promise<void> => {
+    if (status.phase === 'connecting' || status.phase === 'cloning') return;
+    try {
+      const entries = await vscode.workspace.fs.readDirectory(uri);
+      const meaningful = entries.filter(([name]) => name !== '.zcode-workspace.json');
+      status.set(
+        meaningful.length
+          ? { phase: 'ready', message: 'Workspace ready' }
+          : { phase: 'empty', message: 'Workspace is empty — open or clone a repository' },
+        meaningful.length === 0,
+      );
+    } catch {
+      status.set({ phase: 'preparing', message: 'Preparing workspace…' });
+    }
+  };
+
+  context.subscriptions.push(
+    vscode.workspace.onDidChangeWorkspaceFolders(() => {
+      const folder = vscode.workspace.workspaceFolders?.[0];
+      if (folder?.uri.scheme === SCHEME) void inspectFolderStatus(folder.uri);
+    }),
+  );
+
   // Start on shared IDB; upgrade to OPFS (same createDefaultFsInfo cache as zcode-git).
   const holder: { provider: IdbFileSystemProvider } = {
     provider: new IdbFileSystemProvider(new IdbFs(), storageLabel('idb')),
@@ -168,10 +280,12 @@ export function activate(context: vscode.ExtensionContext): void {
           const repository = startupRepositoryFromFolder(f.uri);
           if (repository && !startupCloneRequested) {
             startupCloneRequested = true;
+            status.set({ phase: 'cloning', message: 'Cloning repository…' });
             // zcode-git is activated by this command and receives the URL as
             // an argument after the provider is fully registered.
             void vscode.commands.executeCommand('zcode.git.openRepository', repository);
           }
+          if (!repository) await inspectFolderStatus(f.uri);
         } catch {
           holder.provider.notifyChanged(f.uri, vscode.FileChangeType.Changed);
         }
@@ -337,6 +451,8 @@ export function activate(context: vscode.ExtensionContext): void {
     // Silent wait for OPFS/IDB upgrade (clone calls this — do not toast)
     vscode.commands.registerCommand('zcode.fs.ready', async () => {
       await ensureFs();
+      const folder = vscode.workspace.workspaceFolders?.[0];
+      if (folder?.uri.scheme === SCHEME) await inspectFolderStatus(folder.uri);
       return holder.provider.storageLabel;
     }),
     // Debug: force re-list current folder
@@ -384,6 +500,7 @@ export function activate(context: vscode.ExtensionContext): void {
           }
           await prepareFolder(f.uri);
           await holder.provider.notifyTree(id, f.uri);
+          await inspectFolderStatus(f.uri);
         }
         await refreshExplorer();
       }

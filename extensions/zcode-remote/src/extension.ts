@@ -13,6 +13,23 @@ import {
 } from './import-workspace.js';
 
 const CONTINUITY_KEY = 'zcode.remote.continuity';
+const STATUS_CHANNEL = 'zcode.workspace.status';
+
+function publishWorkspaceStatus(
+  phase: 'connecting' | 'ready',
+  message: string,
+): void {
+  const payload = { phase, message };
+  try {
+    const channel =
+      typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(STATUS_CHANNEL) : undefined;
+    channel?.postMessage(payload);
+    channel?.close();
+    globalThis.sessionStorage?.setItem('zcode.workspace.status', JSON.stringify(payload));
+  } catch {
+    /* private browsing or unsupported channel */
+  }
+}
 
 interface SessionResponse {
   authenticated?: boolean;
@@ -224,6 +241,9 @@ export function activate(context: vscode.ExtensionContext): void {
   statusItem.command = 'zcode.remote.status';
   statusItem.show();
   statusChannel = vscode.window.createOutputChannel('ZCode Remote');
+  if (productMode() === 'remote') {
+    publishWorkspaceStatus('ready', 'Remote workspace connected');
+  }
 
   const refresh = async () => {
     const mode = productMode();
@@ -324,6 +344,7 @@ async function connect(context: vscode.ExtensionContext): Promise<void> {
   );
   if (aborted) return;
 
+  publishWorkspaceStatus('connecting', 'Connecting to remote workspace…');
   captureContinuity(context, 'browser', { importedFiles });
 
   const authority = session.authority || location.host;

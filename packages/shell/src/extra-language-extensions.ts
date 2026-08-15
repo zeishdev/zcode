@@ -5,6 +5,7 @@
 export const EXTRA_LANGUAGE_EXTENSION_DESTS: readonly string[] = [
   'terraform',
   'hcl',
+  'bazel',
   'nix',
   'kotlin',
   'scala',

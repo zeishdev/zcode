@@ -36,6 +36,25 @@ if (typeof g.Buffer === 'undefined') g.Buffer = Buffer;
 
 const SCHEME = 'zcode-opfs';
 const LAST_WS_KEY = 'zcode.lastWorkspaceId';
+const STATUS_CHANNEL = 'zcode.workspace.status';
+
+let workspaceStatusChannel: BroadcastChannel | undefined;
+function publishWorkspaceStatus(
+  phase: 'connecting' | 'cloning' | 'ready' | 'error',
+  message: string,
+): void {
+  const payload = { phase, message };
+  try {
+    workspaceStatusChannel ??=
+      typeof BroadcastChannel !== 'undefined'
+        ? new BroadcastChannel(STATUS_CHANNEL)
+        : undefined;
+    workspaceStatusChannel?.postMessage(payload);
+    globalThis.sessionStorage?.setItem('zcode.workspace.status', JSON.stringify(payload));
+  } catch {
+    /* private browsing or unsupported channel */
+  }
+}
 
 function workspaceIdFromFolder(uri: vscode.Uri): string | undefined {
   const parts = uri.path.replace(/^\/+/, '').split('/').filter(Boolean);
@@ -655,6 +674,7 @@ export function activate(context: vscode.ExtensionContext): void {
     await new Promise<void>((r) => setTimeout(r, 50));
 
     openRepoBusy = true;
+    publishWorkspaceStatus('connecting', 'Connecting to repository…');
     // Safety: never leave the busy flag stuck for more than 15 minutes
     const busyTimer = setTimeout(() => {
       openRepoBusy = false;
@@ -671,6 +691,7 @@ export function activate(context: vscode.ExtensionContext): void {
             cancellable: false,
           },
           async (progress) => {
+            publishWorkspaceStatus('cloning', `Cloning ${shortName}…`);
             progress.report({ message: 'preparing browser FS…' });
 
             try {
@@ -698,6 +719,7 @@ export function activate(context: vscode.ExtensionContext): void {
               depth: 1,
               auth: authForClone,
               onProgress: (p) => {
+                publishWorkspaceStatus('cloning', `${shortName}: ${formatCloneProgress(p)}`);
                 progress.report({ message: formatCloneProgress(p) });
               },
             });
@@ -708,6 +730,7 @@ export function activate(context: vscode.ExtensionContext): void {
         );
 
         writeLastWorkspaceId(cloned.id);
+        publishWorkspaceStatus('ready', `${shortName} ready`);
         void vscode.window.showInformationMessage(
           `Cloned ${shortName} — project “${cloned.name}” (saved in this browser)`,
         );
@@ -755,6 +778,7 @@ export function activate(context: vscode.ExtensionContext): void {
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         console.error('[zcode-git] clone failed', err);
+        publishWorkspaceStatus('error', `Repository could not be opened: ${msg}`);
 
         if (isAuthError(err) && !auth) {
           const token = await vscode.window.showInputBox({
