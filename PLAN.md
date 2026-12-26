@@ -8,7 +8,7 @@
 | **Document purpose** | Handoff for **any agent or engineer**: architecture, how systems connect, **done / in progress / remaining** |
 | **Last updated** | 2026-08-15 (welcome/webview and repository handoff) |
 | **Canonical design RFC** | [`docs/design-dual-mode-vscode-ide.md`](./docs/design-dual-mode-vscode-ide.md) |
-| **VS Code pin** | `1.151.1` → SHA `5333c1dd…` ([`docs/vscode-pin.md`](./docs/vscode-pin.md)); bump on `wave0-up1-up2-owned-web`, pending CI heavy_build=web |
+| **VS Code pin** | `1.151.1` → SHA `5333c1dd…` ([`docs/vscode-pin.md`](./docs/vscode-pin.md)); bump on `wave0-up1-up2-owned-web`; bundle size gate FAIL (oversize files) — see §4.8 |
 | **Status owner** | Update this file’s **Work tracker** whenever a work package finishes or starts |
 
 ---
@@ -324,8 +324,8 @@ Branch `wave0-up1-up2-owned-web`. Named plan docs
 
 | ID | Work package | Status | Last note |
 | --- | --- | --- | --- |
-| version bump | Pin bump 1.129.0 → 1.151.1 (`5333c1dd…`) | **in_progress** | gitlink + pin docs; quilt-on-1.151 proven only by CI heavy_build=web |
-| bundle size gate | Owned-bundle every-file size gate ≤26,214,400 B (target ≤20 MiB), no silent 1.91.1 fallback | **in_progress** | gate script + CI/deploy wiring on branch; bundle PASS requires CI run |
+| version bump | Pin bump 1.129.0 → 1.151.1 (`5333c1dd…`) | **done** | Quilt sync + patches PASS on 1.151.1 in CI (runs `52010190654`→`52013958223`); install is pnpm-based upstream — see gate record |
+| bundle size gate | Owned-bundle every-file size gate ≤26,214,400 B (target ≤20 MiB), no silent 1.91.1 fallback | **blocked** | Gate **FAIL**: bundle builds, owned marker OK, but 4 files over cap (largest `sessions.web.main.internal.js.map` 112,457,520 B; main JS ≈53 MB ×2). Minified/split packaging is follow-up work; no PR/deploy until it passes — see `docs/owned-web-151.md` |
 
 ---
 
@@ -473,6 +473,6 @@ pnpm smoke            # lighter checks
 | 2026-08-14 | **B8e**: added `zcode-welcome`; VS Code Getting Started is no longer the startup editor, and the ZCode welcome panel only accepts an HTTP(S) Git repository URL |
 | 2026-08-15 | **B8f**: use the reliable built-in Welcome page on CDN-hosted VS Code Web; pass `/#https://...` repository handoffs through transient product configuration so the extension host receives them |
 | 2026-08-15 | **B8g**: stage Open VSX grammars in Cloudflare Pages (including Bazel); Explorer Workspace Status view now reports filesystem preparation, clone progress, empty workspaces, and remote connection state instead of presenting a blank tree |
-| 2026-12-26 | **version bump and bundle size gate (branch)**: pin 1.129.0 → 1.151.1 (`5333c1dd…`); bundle size gate: every-file ≤26,214,400 B gate (20 MiB target warn), deploy dogfood fallback removed; bundle verdict pending CI `heavy_build=web` — see §4.8 |
+| 2026-12-26 | **version bump and bundle size gate (branch)**: pin 1.129.0 → 1.151.1 (`5333c1dd…`); bundle size gate: every-file ≤26,214,400 B gate (20 MiB target warn), deploy dogfood fallback removed; bundle gate FAIL: 4 files over 26,214,400 B in run 52013958223 — see §4.8 |
 
 **When you complete work:** set the package **Status** to `done`, add a one-line **Last note** (commit SHA or PR), and append a row to §10.

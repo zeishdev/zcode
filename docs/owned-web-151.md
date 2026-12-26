@@ -36,18 +36,34 @@ files at `5333c1dd…`, fetched individually; no local VS Code build):
 Full bundle applicability is still proven only by re-running CI
 `heavy_build=web` below (it runs `scripts/sync-vscode.sh` + package).
 
-CI runs `52010190654`, `52010751271`, `52011337626` (2026-12-26): quilt
-sync + patch apply **PASS** on 1.151.1 every time. Owned package failed at
-dependency install: `ERESOLVE` — `@anthropic-ai/sdk@0.82.0` vs
-`claude-agent-sdk@0.3.304` peer `>=0.93.0`. Root cause of the first two
-fix attempts missing: vscode@1.151.1 ships **no `package-lock.json`**
-(404 at the pin SHA), so `install_deps()` always took the plain
-`npm install` branch; attempt-marker logs in run `52011337626` proved the
-`npm ci` branch never executes. Both branches now retry loudly with
-`--legacy-peer-deps`; verdict awaits run `52011814664`. (Unrelated monorepo
-`Build & test` typecheck failures in the same runs — missing `@zcode/protocol`
-types in `apps/web`/`apps/cli`, untouched by this diff — are pre-existing
-on this base, not version bump and bundle size gate scope.)
+CI runs `52010190654` → `52013958223` (2026-12-26), in order:
+
+1. Quilt sync + patch apply on 1.151.1: **PASS** in every run.
+2. Dependency install took five iterations, each measured:
+   `ERESOLVE` on the `@anthropic-ai/sdk@0.82.0` vs
+   `claude-agent-sdk@0.3.304` peer (`>=0.93.0`) — vscode@1.151.1 ships no
+   `package-lock.json` (404 at the pin), so the npm-install branch ran;
+   a loud `--legacy-peer-deps` retry then reached VS Code's
+   `preinstall.ts`, which rejects npm outright: 1.151.1 is pnpm-based
+   (`pnpm-lock.yaml`, `packageManager: pnpm@12.26.0`). Install now uses
+   pnpm via corepack (`--frozen-lockfile`, loud unfrozen retry).
+   Native builds then needed system headers: `libx11-dev` +
+   `libxkbfile-dev` (native-keymap) and `libkrb5-dev` (kerberos
+   `gssapi.h`), added to the CI job.
+3. Run `52013958223`: full compile + package **built**, owned marker
+   verified (`source=owned`, commit `5333c1dd…`, tag `1.151.1`), then the
+   bundle size gate **FAILED** — 4 of 1,782 files over 26,214,400 B:
+   `out/vs/sessions/sessions.web.main.internal.js.map` 112,457,520 B,
+   `out/vs/workbench/workbench.web.main.internal.js.map` 111,987,652 B,
+   `out/vs/workbench/workbench.web.main.internal.js` 53,173,371 B,
+   `out/vs/sessions/sessions.web.main.internal.js` 53,150,914 B.
+
+**Gate verdict: FAIL (fail-closed).** The unminified 1.151.1 web bundle
+does not fit the 25 MiB per-file deploy limit. Minified/split packaging is
+follow-up work beyond this package; until it passes, no PR and no deploy
+of this bundle. (Unrelated monorepo `Build & test` typecheck failures in
+the same runs — missing `@zcode/protocol` types in `apps/web`/`apps/cli`,
+untouched by this diff — are pre-existing on this base.)
 
 ## Bundle size gate (isolated from feature work)
 
