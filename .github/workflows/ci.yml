@@ -211,12 +211,13 @@ jobs:
       - name: build-web check
         run: bash scripts/build-web.sh --check
 
-      # native-keymap (VS Code dep) needs X11 headers at install time;
-      # run 52011814664 failed gyp configure without them.
-      - name: Install X11 build headers
+      # Native VS Code deps need system headers at install time:
+      # native-keymap needs X11 (run 52011814664), kerberos needs
+      # gssapi.h from libkrb5-dev (run 52013250420).
+      - name: Install native build headers
         run: |
           sudo apt-get update
-          sudo apt-get install -y libx11-dev libxkbfile-dev
+          sudo apt-get install -y libx11-dev libxkbfile-dev libkrb5-dev
 
       - name: Package owned vscode-web
         env:
