@@ -1,6 +1,6 @@
-# WB9 spike report — ZCode unkernel image + JSPI/COEP browser feasibility
+# browser spike report — ZCode unkernel image + JSPI/COEP browser feasibility
 
-**Package:** WB9 (execution plan §3 WB9 / brief §6.3) · **Branch:** `wave0-wb9-image-jspi-spike`
+**Package:** browser runtime spike (execution plan §3 browser runtime spike / brief §6.3) · **Branch:** `wave0-browser-spike-image-jspi-spike`
 **Gate verdict: PASS** — offline rebuilt image boots in a Chrome worker with
 2 CPUs; Node/npm/JS run with guest network disabled; every served file is
 within Cloudflare's 26,214,400 B cap (target ≤ 20 MiB met); browser matrix
@@ -11,8 +11,8 @@ blockers below); build is reproducible byte-for-byte.
 
 - The brief assumes `docs/plan-vscode-1.151-browser-runtimes{,-execution}.md`
   and PLAN §4.8 exist on `origin/main`. They do **not** (main at `4c31290`):
-  the plans exist only in checkpoint commit `5c1d0bd`. §6.3/§3-WB9 were
-  followed literally from that text. PLAN.md here gets a WB9 row in §4.6
+  the plans exist only in checkpoint commit `5c1d0bd`. §6.3/§3-browser runtime spike were
+  followed literally from that text. PLAN.md here gets a browser runtime spike row in §4.6
   (the existing WB-track section) instead of a new §4.8.
 - Execution plan §3 step 2 says remove/override `/usr/lib/kw/bin/{node,npm}`
   shims. Measured: those files are supplied by the unkernel **base** overlay
@@ -21,7 +21,7 @@ blockers below); build is reproducible byte-for-byte.
   enforceable half holds and is proven below: baked `/usr/bin/node` precedes
   the shim directory on PATH, so normal `node`/`npm`/`npx` never reach the
   shim and never download. Explicitly invoking `/usr/lib/kw/bin/node` still
-  reaches the upstream shim (offline it exits 127). WB10 must not invoke it.
+  reaches the upstream shim (offline it exits 127). follow-up runtime package must not invoke it.
 
 ## Deliverables (this branch)
 
@@ -32,7 +32,7 @@ blockers below); build is reproducible byte-for-byte.
 | `scripts/unkernel/chunk-image.mjs` | Split EROFS into 16 MiB chunks + `chunks.json` |
 | `scripts/unkernel/write-manifest.mjs` | `asset-manifest.json` (hashes/sizes; fails if a served file > cap) |
 | `scripts/unkernel/serve-spike.mjs` / `spike.html` / `run-spike.mjs` | Same-origin COI+Range server, browser checks, headless-Chrome CDP runner |
-| `docs/unkernel-runtime.md` | Runtime design WB10 builds on |
+| `docs/unkernel-runtime.md` | Runtime design follow-up runtime package builds on |
 
 Build output goes to gitignored `dist-unkernel/` (reproducible; never commit
 the image or chunks).
@@ -121,7 +121,7 @@ node --version   v24.24.0   (70 ms)
 npm --version    11.12.1    (2121 ms cold)
 npx --version    11.12.1
 command -v       /usr/bin/node, /usr/bin/npm, /usr/bin/npx
-js file write+run  wb9-file-ok 42
+js file write+run  browser-spike-file-ok 42
 ~/.local/bin     absent (no shim install)
 sudo -n true     exit 0 (user via doas)
 explicit /usr/lib/kw/bin/node --version
@@ -163,7 +163,7 @@ Per-strategy results (`worker: true, cpus: 2` unless noted):
 | Strategy | Load | Boot | node/npm/JS offline | Verdict |
 | --- | --- | --- | --- | --- |
 | `url` (single file, Range) | 80 Range requests, 30,064,640 B read | 173 ms | all pass | PASS (baseline; not deployable as one >cap file) |
-| `blob` (fetch 4 chunks → Blob → object URL) | chunk fetch 85 ms (loopback), boot 113 ms | 113 ms | `node` 104 ms, `npm` 1826 ms, file run `wb9-file-ok 42`; `jitCpus` has 2 entries (both CPUs JIT) | **PASS — recommended product loading** |
+| `blob` (fetch 4 chunks → Blob → object URL) | chunk fetch 85 ms (loopback), boot 113 ms | 113 ms | `node` 104 ms, `npm` 1826 ms, file run `browser-spike-file-ok 42`; `jitCpus` has 2 entries (both CPUs JIT) | **PASS — recommended product loading** |
 | `blockdevice` (custom BlockDevice over chunk buffers) | — | — | — | FAIL as specified; see below |
 
 BlockDevice findings (measured, verbatim SDK error with `worker: true`):
@@ -175,7 +175,7 @@ which cannot cross to the worker; pass its path or URL, or a spec
 
 Retried main-thread (`--no-worker`): boots and `node --version` passes, but
 SMP is refused — `stats.cpuLimit = {requested: 2, reason: "not-worker"}`,
-final `cpus: 1`. So chunk loading for WB10 is: fetch chunks same-origin,
+final `cpus: 1`. So chunk loading for follow-up runtime package is: fetch chunks same-origin,
 assemble a `Blob`, pass its object URL with `worker: true, cpus: 2`.
 No Worker CPU, no range-stitching endpoint, static immutable chunk files
 only — compatible with Cloudflare free static assets.
@@ -192,22 +192,22 @@ Runner exit codes: `url` 0, `blob` 0, `blockdevice` (worker) 1,
 | Firefox | not installed (no `/Applications/Firefox.app`, no `firefox` on PATH) | **UNVERIFIED** — not claimed; needs a Firefox 153+ install + runner (CDP runner is Chrome-specific) |
 | Safari | 27.2 (22625.2.8.11.9) via safaridriver, macOS 27.2.1 | **UNVERIFIED** — session creation returned HTTP 500: `Could not create a session: You must enable 'Allow remote automation' in the Developer section of Safari Settings to control Safari via WebDriver.` Enabling that GUI setting was not done unasked |
 
-## Gate checklist (execution plan §3 WB9)
+## Gate checklist (execution plan §3 browser runtime spike)
 
 - [x] Rebuilt image boots in worker with 2 CPUs in Chrome (`blob`, 113 ms, `cpus: 2`, 2 JIT CPUs)
 - [x] Node `v24.24.0` + npm `11.12.1` + JS file run pass without network (Node + Chrome)
 - [x] Full served-file manifest within 26,214,400 B cap; target ≤20 MiB met (4×16 MiB chunks; largest asset `unkernel.wasm` 13,346,400 B)
 - [x] Browser matrix recorded (Chrome PASS; Firefox/Safari unverified with exact blockers)
 - [x] Reproducible build command documented + measured byte-identical twice
-- [x] No first-run Node download on any normal PATH; shim unreachable except by explicit `/usr/lib/kw/bin/*` invocation (documented residual, WB10 guard)
+- [x] No first-run Node download on any normal PATH; shim unreachable except by explicit `/usr/lib/kw/bin/*` invocation (documented residual, follow-up runtime package guard)
 
 **Rollback:** nothing is published or wired into the product; `dist-unkernel/`
 is gitignored build output, no existing Pyodide/WebContainer fallback is
 touched, and no VS Code pin changes. Deleting the branch deletes the work.
 
-**Remaining risks / follow-ups for WB10+:** (1) Firefox/Safari matrix once
+**Remaining risks / follow-ups for follow-up runtime package+:** (1) Firefox/Safari matrix once
 browsers are available/enabled; (2) memory/RSS of a 57,708,544 B Blob +
-kernel in a real page (unmeasured here; POC RSS ~120 MiB class — WB10/WB12
+kernel in a real page (unmeasured here; POC RSS ~120 MiB class — follow-up runtime package/WB12
 to measure with data disk); (3) OPFS/data-disk persistence per-distro state
 (WB12) and on-demand Python/Go via the lazy community repo mirrored
 same-origin (WB13); (4) zstd EROFS (needs upstream patched erofs-utils) to

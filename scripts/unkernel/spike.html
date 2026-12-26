@@ -1,6 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
-<title>WB9 unkernel spike</title>
+<title>browser runtime spike unkernel spike</title>
 <body>
 <pre id="out">running…</pre>
 <script type="module">
@@ -10,7 +10,7 @@ const strategy = params.get("strategy") ?? "url"; // url | blob | blockdevice
 const useWorker = params.get("worker") !== "0";
 const cpus = Number(params.get("cpus") ?? "2");
 const result = { strategy, worker: useWorker, cpus, checks: {} };
-window.__wb9 = { done: false, result };
+window.__browser-spike = { done: false, result };
 const record = (name, value) => { result.checks[name] = value; out.textContent = JSON.stringify(result, null, 1); };
 
 async function execCheck(vm, name, cmd, args = []) {
@@ -113,8 +113,8 @@ try {
   await execCheck(vm, "nodeVersion", "node", ["--version"]);
   await execCheck(vm, "npmVersion", "npm", ["--version"]);
   await execCheck(vm, "commandV", "sh", ["-lc", "command -v node; command -v npm"]);
-  await execCheck(vm, "jsRun", "node", ["-e", "const fs=require('fs');fs.writeFileSync('/tmp/zcode-wb9.js',\"console.log('wb9-file-ok',6*7)\");"]);
-  await execCheck(vm, "jsFileRun", "node", ["/tmp/zcode-wb9.js"]);
+  await execCheck(vm, "jsRun", "node", ["-e", "const fs=require('fs');fs.writeFileSync('/tmp/zcode-browser-spike.js',\"console.log('browser-spike-file-ok',6*7)\");"]);
+  await execCheck(vm, "jsFileRun", "node", ["/tmp/zcode-browser-spike.js"]);
   const localBin = await execCheck(vm, "localBinAbsent", "ls", ["/home/user/.local/bin"]);
   result.checks.localBinAbsent = { ...(result.checks.localBinAbsent ?? {}), pass: localBin?.exitCode !== 0, note: "expected: ls exits nonzero, no shim install under ~/.local/bin" };
   const shim = await execCheck(vm, "explicitShimOffline", "sh", ["-lc", "/usr/lib/kw/bin/node --version"]);
@@ -128,15 +128,15 @@ try {
     c.nodeVersion?.stdout === "v24.24.0" &&
     c.npmVersion?.stdout === "11.12.1" &&
     c.commandV?.stdout?.includes("/usr/bin/node") &&
-    c.jsFileRun?.stdout === "wb9-file-ok 42" &&
+    c.jsFileRun?.stdout === "browser-spike-file-ok 42" &&
     c.localBinAbsent?.pass === true &&
     result.statsFinal?.cpus === cpus;
 } catch (e) {
   result.error = String(e?.stack ?? e?.message ?? e);
   result.pass = false;
 }
-window.__wb9.done = true;
+window.__browser-spike.done = true;
 out.textContent = JSON.stringify(result, null, 1);
-console.log("WB9_RESULT " + JSON.stringify(result));
+console.log("browser runtime spike_RESULT " + JSON.stringify(result));
 </script>
 </body>

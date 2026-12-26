@@ -301,7 +301,7 @@ Product north star: **IDE does not depend on a server**. Same-origin only. See A
 | WB3–WB6 | Run UX, FS bridge, CSP, e2e | **done** | Run UX + CSP; dual-mode e2e extensions; import API on e2e:reh |
 | WB7 | Browser integrated terminal (Pseudoterminal) | **done** | WC shell + Pyodide REPL; terminal profiles; browser `terminal: true` |
 | WB8 | Shell startup feedback (prefetch + status) | **done** | Status bar, progress, auto-open WC shell; Pyodide warm |
-| WB9 | unkernel image pipeline + JSPI/COEP browser spike (pinned Node LTS + npm baked in) | **done** | `zcodealpine` EROFS 57,708,544 B reproducible ×2; offline Node v24.24.0/npm 11.12.1 in Node + Chrome 159 worker cpus:2 (blob-chunk loading); 4×16 MiB chunks ≤ cap; Firefox/Safari recorded unverified; see `docs/spikes/wb9-unkernel.md` |
+| browser runtime spike | unkernel image pipeline + JSPI/COEP browser spike (pinned Node LTS + npm baked in) | **done** | `zcodealpine` EROFS 57,708,544 B reproducible ×2; offline Node v24.24.0/npm 11.12.1 in Node + Chrome 159 worker cpus:2 (blob-chunk loading); 4×16 MiB chunks ≤ cap; Firefox/Safari recorded unverified; see `docs/spikes/unkernel-browser-spike.md` |
 | WS1 | Workspace import API + connect upload (files-v1) | **done** | `POST /v1/workspace/import` · zcode-remote upload before reload |
 | WS2 | Pre-attach flush dirty editors | **done** | part of zcode-remote connect |
 | WS3 | Detach remote→browser OPFS pull | **done** | zcode-remote disconnect: export → applyFilesV1 → reload browser |
@@ -405,8 +405,8 @@ pnpm smoke            # lighter checks
 | [`deploy/docker/README.md`](./deploy/docker/README.md) | H4 Docker non-root / multi-arch |
 | [`docs/b2b-opfs-zenfs.md`](./docs/b2b-opfs-zenfs.md) | B2b OPFS primary + IDB fallback |
 | [`docs/plan-server-agnostic-ide.md`](./docs/plan-server-agnostic-ide.md) | **Active plan** — WASM runtimes + live attach |
-| [`docs/unkernel-runtime.md`](./docs/unkernel-runtime.md) | unkernel browser runtime design (WB9→WB10): image contract, chunk serving, blob loader, shim caveat |
-| [`docs/spikes/wb9-unkernel.md`](./docs/spikes/wb9-unkernel.md) | WB9 measured spike report: reproducible `zcodealpine` image, offline Node, Chrome/Firefox/Safari matrix |
+| [`docs/unkernel-runtime.md`](./docs/unkernel-runtime.md) | unkernel browser runtime design (browser runtime spike → follow-up runtime package): image contract, chunk serving, blob loader, shim caveat |
+| [`docs/spikes/unkernel-browser-spike.md`](./docs/spikes/unkernel-browser-spike.md) | Measured spike report: reproducible `zcodealpine` image, offline Node, Chrome/Firefox/Safari matrix |
 | [`docs/adr/0001-server-agnostic-ide.md`](./docs/adr/0001-server-agnostic-ide.md) | SA0 — IDE without server; same-origin; backends |
 | [`docs/adr/0002-browser-remote-workspace-sync.md`](./docs/adr/0002-browser-remote-workspace-sync.md) | SA1 — bundle/tar sync for Tier 1 attach |
 | [`docs/spikes/remote-attach-no-reload.md`](./docs/spikes/remote-attach-no-reload.md) | RA0 — no-reload feasibility |
@@ -464,6 +464,6 @@ pnpm smoke            # lighter checks
 | 2026-08-14 | **B8e**: added `zcode-welcome`; VS Code Getting Started is no longer the startup editor, and the ZCode welcome panel only accepts an HTTP(S) Git repository URL |
 | 2026-08-15 | **B8f**: use the reliable built-in Welcome page on CDN-hosted VS Code Web; pass `/#https://...` repository handoffs through transient product configuration so the extension host receives them |
 | 2026-08-15 | **B8g**: stage Open VSX grammars in Cloudflare Pages (including Bazel); Explorer Workspace Status view now reports filesystem preparation, clone progress, empty workspaces, and remote connection state instead of presenting a blank tree |
-| 2026-12-26 | **WB9 done**: `zcodealpine` EROFS pipeline (`scripts/unkernel/`) — Alpine 3.24.4 + pinned Node v24.24.0/npm 11.12.1 baked in, reproducible byte-identical builds; offline Node/npm/JS proven in Node and Chrome 159 (worker, cpus: 2, blob-chunk loading, COOP same-origin/COEP credentialless); 4×16 MiB chunks within the 26,214,400 B cap; Firefox/Safari recorded unverified. Report: `docs/spikes/wb9-unkernel.md` |
+| 2026-12-26 | **browser runtime spike done**: `zcodealpine` EROFS pipeline (`scripts/unkernel/`) — Alpine 3.24.4 + pinned Node v24.24.0/npm 11.12.1 baked in, reproducible byte-identical builds; offline Node/npm/JS proven in Node and Chrome 159 (worker, cpus: 2, blob-chunk loading, COOP same-origin/COEP credentialless); 4×16 MiB chunks within the 26,214,400 B cap; Firefox/Safari recorded unverified. Report: `docs/spikes/unkernel-browser-spike.md` |
 
 **When you complete work:** set the package **Status** to `done`, add a one-line **Last note** (commit SHA or PR), and append a row to §10.

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Same-origin WB9 spike server: COOP same-origin / COEP credentialless /
+// Same-origin browser spike server: COOP same-origin / COEP credentialless /
 // CORP same-origin on every response, Range (206) support for the EROFS
 // image and chunk files, immutable caching for /distros and /unkernel.
 // Binds 127.0.0.1 only. Used by run-spike.mjs; not a product server
@@ -92,5 +92,5 @@ const server = createServer((req, res) => {
 });
 
 server.listen(port, "127.0.0.1", () => {
-  console.log(`wb9 spike server: http://127.0.0.1:${port}/spike.html (dist=${distDir})`);
+  console.log(`browser-spike spike server: http://127.0.0.1:${port}/spike.html (dist=${distDir})`);
 });

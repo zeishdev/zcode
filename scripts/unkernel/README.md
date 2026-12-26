@@ -1,12 +1,12 @@
-# WB9 unkernel image pipeline + browser spike
+# browser runtime spike unkernel image pipeline + browser spike
 
 Builds the ZCode `zcodealpine` EROFS image (Alpine 3.24.4 aarch64 with
 pinned Node LTS + npm baked in; Python/Go stay on demand, WB13), splits it
 into same-origin chunks under Cloudflare's per-file cap, and proves it
 boots offline (no guest network) in a real browser. See
-[`docs/spikes/wb9-unkernel.md`](../../docs/spikes/wb9-unkernel.md) for the
+[`docs/spikes/unkernel-browser-spike.md`](../../docs/spikes/unkernel-browser-spike.md) for the
 measured report and [`docs/unkernel-runtime.md`](../../docs/unkernel-runtime.md)
-for the runtime design WB10 builds on.
+for the runtime design follow-up runtime package builds on.
 
 ## Build
 

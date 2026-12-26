@@ -101,11 +101,11 @@ with open(path, "w") as f:
 PYEOF
 
 # Baked-runtime smoke check in the staged rootfs (before packing).
-cat > "$ROOTFS/.wb9-smoke.js" <<'EOF'
-console.log("wb9-smoke", process.version, [1, 2, 3].map((x) => x * x).join(","));
+cat > "$ROOTFS/.browser-spike-smoke.js" <<'EOF'
+console.log("browser-spike-smoke", process.version, [1, 2, 3].map((x) => x * x).join(","));
 EOF
-chroot "$ROOTFS" /bin/sh -c 'node --version; npm --version; command -v node; command -v npm; node /.wb9-smoke.js'
-rm "$ROOTFS/.wb9-smoke.js"
+chroot "$ROOTFS" /bin/sh -c 'node --version; npm --version; command -v node; command -v npm; node /.browser-spike-smoke.js'
+rm "$ROOTFS/.browser-spike-smoke.js"
 
 # Remove build-volatile files before hashing/packing (apk.log carries
 # timestamps; the chroot smoke run leaves npm/node caches under /root and

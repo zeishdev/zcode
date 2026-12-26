@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# WB9: build the ZCode unkernel image (zcodealpine.erofs), split it into
+# browser runtime spike: build the ZCode unkernel image (zcodealpine.erofs), split it into
 # Cloudflare-safe chunks, and write dist-unkernel/asset-manifest.json.
 #
 #   bash scripts/unkernel/build-image.sh [--chunk-bytes N]
@@ -8,7 +8,7 @@
 # an aarch64 Alpine container (docker) so the build also works on macOS CI;
 # on a Linux arm64 host with apk + mkfs.erofs + python3 it runs natively.
 # Build-time network is used to fetch the pinned inputs and apk packages;
-# the resulting image itself needs no network for Node/npm (WB9 gate).
+# the resulting image itself needs no network for Node/npm (browser runtime spike gate).
 # Output is not committed: dist-unkernel/ is gitignored build output.
 set -euo pipefail
 

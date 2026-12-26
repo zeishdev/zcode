@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Run the WB9 browser spike in headless Chrome via CDP:
+// Run the browser runtime spike browser spike in headless Chrome via CDP:
 // spawns serve-spike.mjs, launches Chrome, navigates to spike.html,
-// polls window.__wb9 until done, prints the result JSON, cleans up.
+// polls window.__browser-spike until done, prints the result JSON, cleans up.
 //
 //   node run-spike.mjs [--dist DIR] [--strategy url|blob|blockdevice]
 //                      [--cpus N] [--no-worker] [--timeout-ms N]
@@ -57,7 +57,7 @@ async function main() {
   let serverExited = false;
   server.on("exit", () => { serverExited = true; });
   const dbgPort = await freePort();
-  const profileDir = mkdtempSync(join(tmpdir(), "wb9-chrome-"));
+  const profileDir = mkdtempSync(join(tmpdir(), "browser-spike-chrome-"));
   const chrome = spawn(
     chromeBin,
     [
@@ -126,7 +126,7 @@ async function main() {
   while (Date.now() < deadline) {
     await sleep(500);
     try {
-      result = await evaluate("window.__wb9 && window.__wb9.done ? window.__wb9.result : null");
+      result = await evaluate("window.__browser-spike && window.__browser-spike.done ? window.__browser-spike.result : null");
     } catch {}
     if (result) break;
   }
@@ -138,7 +138,7 @@ async function main() {
   }
   console.log(JSON.stringify(result, null, 1));
   console.error(
-    `WB9 spike strategy=${strategy} worker=${useWorker} cpus=${cpus} pass=${result.pass === true}`,
+    `browser spike strategy=${strategy} worker=${useWorker} cpus=${cpus} pass=${result.pass === true}`,
   );
   process.exit(result.pass === true ? 0 : 1);
 }
