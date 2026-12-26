@@ -104,7 +104,17 @@ install_deps() {
   fi
   (
     cd "${VSCODE}"
-    if [[ -f package-lock.json ]]; then
+    if [[ -f pnpm-lock.yaml ]]; then
+      # VS Code 1.151.1 is pnpm-based (packageManager pnpm@12.26.0; its
+      # preinstall.ts rejects npm: "This repository uses pnpm" — CI run
+      # 52012508473). Install with pnpm from corepack, frozen if possible.
+      log "install_deps: pnpm install (pnpm-lock.yaml at pin)"
+      corepack enable
+      pnpm install --frozen-lockfile || {
+        warn "pnpm install --frozen-lockfile failed; retrying unfrozen"
+        pnpm install
+      }
+    elif [[ -f package-lock.json ]]; then
       # Upstream 1.151.1 lockfile has a peer conflict (@anthropic-ai/sdk
       # ^0.82.0 vs claude-agent-sdk peer >=0.93.0): plain `npm ci` ERESOLVEs
       # (CI run 52010190654). Retry loudly with --legacy-peer-deps, matching
