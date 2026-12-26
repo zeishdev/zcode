@@ -17,17 +17,11 @@ KWSRC=${KWSRC:-/kwsrc}
 OUT=${OUT:-/out}
 ROOTFS=${ROOTFS:-/rootfs}
 
-MINIROOTFS_NAME=${MINIROOTFS_NAME:-alpine-minirootfs-3.24.4-aarch64.tar.gz}
-MINIROOTFS_SHA256=${MINIROOTFS_SHA256:-4b14c18f7e90a063b61462ea1462a5732c154bf6adad594974fe6487cd98a8de}
-NODEJS_PKG=${NODEJS_PKG:-nodejs=24.24.0-r0}
-NODEJS_LIBS_PKG=${NODEJS_LIBS_PKG:-nodejs-libs=24.24.0-r0}
-NPM_PKG=${NPM_PKG:-npm=11.12.1-r0}
-DOAS_APK=${DOAS_APK:-doas-6.8.2-r8.apk}
-DOAS_SHA256=${DOAS_SHA256:-7d35ce1a0a76de43f7621e2099e45bfd83e6d8cf667db657633ab1f374d05f72}
-DOAS_SHIM_APK=${DOAS_SHIM_APK:-doas-sudo-shim-0.2.0-r0.apk}
-DOAS_SHIM_SHA256=${DOAS_SHIM_SHA256:-731e5a2b9e564c66c10fa98f5db2dc8f8c55ae31017ec5068744d31116691822}
-ALPINE_VERSION=${ALPINE_VERSION:-3.24.4}
-DISTRO_NAME=${DISTRO_NAME:-zcodealpine}
+# All pins come from the one shared file next to this script (mounted at
+# /scripts in docker, same directory on a native host). Environment
+# overrides passed by build-image.sh win because pins.sh uses := defaults.
+SCRIPT_DIR=$(dirname "$0")
+[ -f "$SCRIPT_DIR/pins.sh" ] && . "$SCRIPT_DIR/pins.sh"
 
 command -v mkfs.erofs >/dev/null 2>&1 || apk add --no-cache erofs-utils >/dev/null
 command -v python3 >/dev/null 2>&1 || apk add --no-cache python3 >/dev/null
