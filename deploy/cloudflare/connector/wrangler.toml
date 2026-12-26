@@ -1,0 +1,29 @@
+# SB9 spike: free connect-own-server transport (option a).
+# Worker + Durable Object (SQLite backend, the only backend on Workers Free).
+# NOT product code: no integration until SB10. See docs/spikes/sb9-free-connector.md.
+#
+# Deploy (free plan):
+#   cd deploy/cloudflare/connector
+#   npx wrangler secret put SB9_ENROLL_SECRET   # enrollment/revoke gate (spike stand-in for SB2 auth)
+#   npx wrangler secret put SB9_SESSION_SECRET  # browser-side gate (spike stand-in for SB4 cookie bridge)
+#   npx wrangler deploy
+#
+# Free-plan invariants: SQLite DO backend only; no Workers Paid features;
+# this Worker does minimal routing, the DO holds state. No shared Wisp.
+
+name = "zcode-sb9-connector"
+main = "src/worker.ts"
+compatibility_date = "2024-11-01"
+workers_dev = true
+
+[durable_objects]
+bindings = [
+  { name = "CONNECTOR_HUB", class_name = "ConnectorHub" },
+]
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ConnectorHub"]
+
+[vars]
+# Comma-separated spike log verbosity is intentionally absent: never log secrets.

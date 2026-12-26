@@ -1,0 +1,4 @@
+# SB9 spike local state — never commit (may contain secrets)
+.wrangler/
+.dev.vars
+.dev.vars.*
