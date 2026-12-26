@@ -81,6 +81,12 @@ function b64decode(b64: string): Uint8Array {
   return out;
 }
 
+/** Enrollment/revocation share one gate: secret present and header matches. */
+function enrollAuthorized(request: Request, env: Env): boolean {
+  return !!env.CONNECTOR_ENROLL_SECRET
+    && request.headers.get('x-enroll-secret') === env.CONNECTOR_ENROLL_SECRET;
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -88,7 +94,7 @@ export default {
 
     // Enrollment / revocation: secret only in header, token only in POST body.
     if (path === '/v1/enroll' && request.method === 'POST') {
-      if (!env.CONNECTOR_ENROLL_SECRET || request.headers.get('x-enroll-secret') !== env.CONNECTOR_ENROLL_SECRET) {
+      if (!enrollAuthorized(request, env)) {
         return json({ error: 'unauthorized' }, 401);
       }
       const body = (await request.json().catch(() => ({}))) as { name?: string };
@@ -106,7 +112,7 @@ export default {
     }
 
     if (path === '/v1/revoke' && request.method === 'POST') {
-      if (!env.CONNECTOR_ENROLL_SECRET || request.headers.get('x-enroll-secret') !== env.CONNECTOR_ENROLL_SECRET) {
+      if (!enrollAuthorized(request, env)) {
         return json({ error: 'unauthorized' }, 401);
       }
       const body = (await request.json().catch(() => ({}))) as { deviceId?: string };
@@ -247,6 +253,13 @@ export class ConnectorHub implements DurableObject {
     return cur.toArray()[0] as { token_hash: string; revoked: number } | undefined;
   }
 
+  /** The DO instance is per-device, so its table holds exactly its device. */
+  private onlyDeviceRow(): { device_id: string; revoked: number } | undefined {
+    return this.state.storage.sql.exec(
+      'SELECT device_id, revoked FROM devices LIMIT 1',
+    ).toArray()[0] as { device_id: string; revoked: number } | undefined;
+  }
+
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
 
@@ -302,9 +315,7 @@ export class ConnectorHub implements DurableObject {
       const relayPath = request.headers.get('x-connector-relay-path') ?? '/';
 
       // The DO instance is per-device; find its deviceId from its own table.
-      const dev = this.state.storage.sql.exec(
-        'SELECT device_id, revoked FROM devices LIMIT 1',
-      ).toArray()[0] as { device_id: string; revoked: number } | undefined;
+      const dev = this.onlyDeviceRow();
       if (!dev) return json({ error: 'unknown_device' }, 404);
       if (dev.revoked) return json({ error: 'device_revoked' }, 403);
       const connector = this.connectorSocket(dev.device_id);
@@ -326,9 +337,7 @@ export class ConnectorHub implements DurableObject {
       const body = (await request.json()) as {
         method: string; path: string; headers: Record<string, string>; bodyB64: string;
       };
-      const dev = this.state.storage.sql.exec(
-        'SELECT device_id, revoked FROM devices LIMIT 1',
-      ).toArray()[0] as { device_id: string; revoked: number } | undefined;
+      const dev = this.onlyDeviceRow();
       if (!dev) return json({ error: 'unknown_device' }, 404);
       if (dev.revoked) return json({ error: 'device_revoked' }, 403);
       const connector = this.connectorSocket(dev.device_id);
