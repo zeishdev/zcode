@@ -24,6 +24,7 @@
     "build:web": "bash scripts/build-web.sh",
     "build:web:check": "bash scripts/build-web.sh --check",
     "fetch:vscode-web": "bash scripts/fetch-vscode-web.sh",
+    "check:vscode-web-size": "bash scripts/check-vscode-web-size.sh",
     "fetch:themes": "bash scripts/fetch-theme-extensions.sh",
     "fetch:reh": "bash scripts/fetch-reh-artifact.sh",
     "dev:shell": "pnpm --filter @zcode/shell dev",

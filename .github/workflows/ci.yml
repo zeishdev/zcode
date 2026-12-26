@@ -53,6 +53,9 @@ jobs:
       - name: Guard against test-web in release paths
         run: bash scripts/check-no-test-web-in-release.sh
 
+      - name: UP2 vscode-web size gate fixtures
+        run: bash scripts/check-vscode-web-size.test.sh
+
   e2e:
     name: Playwright e2e
     runs-on: ubuntu-latest
@@ -139,7 +142,7 @@ jobs:
         run: bash scripts/build-web.sh --check
 
   # Full REH / owned web compile is intentionally manual — multi-hour, large disk.
-  # Node 24 matches vendor/vscode/.nvmrc (pin 1.129).
+  # Node 24 matches vendor/vscode/.nvmrc (pin 1.151.1).
   # Trigger: Actions → CI → Run workflow → heavy_build = reh | web | reh-and-e2e
   vscode-reh-build:
     name: VS Code REH build (manual)
@@ -213,11 +216,14 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash scripts/build-web.sh --package
 
-      - name: Verify owned marker
+      - name: Verify owned marker + UP2 size gate
         run: |
           test -f dist/vscode-web/.zcode-vscode-web.json
           grep -q '"source": "owned"' dist/vscode-web/.zcode-vscode-web.json
-          test -f dist/vscode-web/out/vs/loader.js
+          test -f dist/vscode-web/out/vs/workbench/workbench.web.main.internal.js \
+            || test -f dist/vscode-web/out/vs/loader.js
+          # Every shipped file <= 26,214,400 B (target 20 MiB warn); pin must match docs/vscode-pin.md
+          bash scripts/check-vscode-web-size.sh dist/vscode-web
 
       - name: Upload dist/vscode-web
         uses: actions/upload-artifact@v4

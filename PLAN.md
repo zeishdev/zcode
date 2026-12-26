@@ -473,5 +473,6 @@ pnpm smoke            # lighter checks
 | 2026-08-14 | **B8e**: added `zcode-welcome`; VS Code Getting Started is no longer the startup editor, and the ZCode welcome panel only accepts an HTTP(S) Git repository URL |
 | 2026-08-15 | **B8f**: use the reliable built-in Welcome page on CDN-hosted VS Code Web; pass `/#https://...` repository handoffs through transient product configuration so the extension host receives them |
 | 2026-08-15 | **B8g**: stage Open VSX grammars in Cloudflare Pages (including Bazel); Explorer Workspace Status view now reports filesystem preparation, clone progress, empty workspaces, and remote connection state instead of presenting a blank tree |
+| 2026-12-26 | **UP1/UP2 (branch)**: pin 1.129.0 → 1.151.1 (`5333c1dd…`); UP2 every-file ≤26,214,400 B gate (20 MiB target warn), deploy dogfood fallback removed; bundle verdict pending CI `heavy_build=web` — see §4.8 |
 
 **When you complete work:** set the package **Status** to `done`, add a one-line **Last note** (commit SHA or PR), and append a row to §10.

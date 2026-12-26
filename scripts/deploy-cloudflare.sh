@@ -3,14 +3,16 @@
 #
 # Pages layout (product):
 #   /                 → VS Code Web workbench (apps/workbench)
-#   /vscode/*         → staged vscode-web static (dogfood AMD if owned >25MiB)
+#   /vscode/*         → staged owned vscode-web static (UP2 gate enforced)
 #   /extensions/*     → ZCode, theme, icon, and language web extensions
 #   /debug/*          → optional git SPA dogfood (apps/web)
 #   /git-proxy/*      → Pages Function (same-origin)
 #
-# Note: Cloudflare Pages max file size is 25 MiB. Owned esbuild workbench bundles
-# (~33 MiB) exceed that, so this script stages dogfood vscode-web@1.91 for CDN
-# unless ZCODE_CF_VSCODE_WEB_DIR points at a Pages-safe tree.
+# Note: Cloudflare Pages max file size is 26,214,400 B (25 MiB) per file.
+# UP2: only an owned bundle at the docs/vscode-pin.md pin may ship, and every
+# file must pass scripts/check-vscode-web-size.sh. There is no silent
+# vscode-web@1.91.1 fallback in the shipped path — oversize/missing owned
+# trees fail this deploy with the remediation instead.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -21,8 +23,7 @@ WORKER_NAME="${ZCODE_CF_WORKER_NAME:-zcode-git-proxy}"
 SKIP_WORKER="${ZCODE_CF_SKIP_WORKER:-0}"
 SKIP_DEBUG_SPA="${ZCODE_CF_SKIP_DEBUG_SPA:-0}"
 BRANCH="${ZCODE_CF_PAGES_BRANCH:-main}"
-DOGFOOD_VERSION="${VSCODE_WEB_NPM_VERSION:-1.91.1}"
-MAX_FILE_BYTES=$((25 * 1024 * 1024))
+MAX_FILE_BYTES=26214400
 
 log() { printf '==> %s\n' "$*"; }
 die() { echo "error: $*" >&2; exit 1; }
@@ -155,48 +156,16 @@ stage_vscode_tree() {
   fi
 }
 
-tree_ok_for_pages() {
-  local dir="$1"
-  local bad
-  bad="$(find "${dir}" -type f ! -name '*.map' -size +"${MAX_FILE_BYTES}c" 2>/dev/null | head -5 || true)"
-  if [[ -n "${bad}" ]]; then
-    log "tree has files >25MiB (Pages limit):"
-    echo "${bad}"
-    return 1
-  fi
-  return 0
-}
-
 if [[ -n "${ZCODE_CF_VSCODE_WEB_DIR:-}" ]]; then
-  stage_vscode_tree "${ZCODE_CF_VSCODE_WEB_DIR}" "ZCODE_CF_VSCODE_WEB_DIR"
-  tree_ok_for_pages "${STAGE}/vscode" || die "ZCODE_CF_VSCODE_WEB_DIR exceeds Pages 25MiB file limit"
-elif [[ -f dist/vscode-web/out/vs/loader.js ]] && tree_ok_for_pages dist/vscode-web; then
-  stage_vscode_tree "${ROOT}/dist/vscode-web" "dist/vscode-web (Pages-safe)"
-elif [[ -f dist/vscode-web/out/vs/workbench/workbench.web.main.internal.js ]]; then
-  log "owned esbuild tree exceeds Pages 25MiB/file — staging dogfood vscode-web@${DOGFOOD_VERSION} for CDN"
-  TMP="$(mktemp -d)"
-  trap 'rm -rf "${TMP}"' EXIT
-  curl -fsSL -o "${TMP}/vscode-web.tgz" \
-    "https://registry.npmjs.org/vscode-web/-/vscode-web-${DOGFOOD_VERSION}.tgz"
-  tar -xzf "${TMP}/vscode-web.tgz" -C "${TMP}"
-  stage_vscode_tree "${TMP}/package/dist" "dogfood-npm ${DOGFOOD_VERSION}"
-  tree_ok_for_pages "${STAGE}/vscode" || die "dogfood tree still exceeds Pages limits"
-  cat > "${STAGE}/vscode/.zcode-vscode-web.json" <<EOF
-{
-  "source": "dogfood-npm",
-  "version": "${DOGFOOD_VERSION}",
-  "note": "Cloudflare Pages uses dogfood AMD when owned esbuild bundle >25MiB",
-  "stagedAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-}
-EOF
+  bash "${ROOT}/scripts/check-vscode-web-size.sh" "${ZCODE_CF_VSCODE_WEB_DIR}" \
+    || die "ZCODE_CF_VSCODE_WEB_DIR is not a Pages-safe owned bundle at the pin (see gate output above)"
+  stage_vscode_tree "${ZCODE_CF_VSCODE_WEB_DIR}" "ZCODE_CF_VSCODE_WEB_DIR (owned, gate passed)"
+elif [[ -d dist/vscode-web ]]; then
+  bash "${ROOT}/scripts/check-vscode-web-size.sh" "${ROOT}/dist/vscode-web" \
+    || die "dist/vscode-web is not a Pages-safe owned bundle at the pin (see gate output above); refusing to substitute vscode-web@1.91.1"
+  stage_vscode_tree "${ROOT}/dist/vscode-web" "dist/vscode-web (owned, gate passed)"
 else
-  log "no staged vscode-web — fetching dogfood ${DOGFOOD_VERSION}"
-  TMP="$(mktemp -d)"
-  trap 'rm -rf "${TMP}"' EXIT
-  curl -fsSL -o "${TMP}/vscode-web.tgz" \
-    "https://registry.npmjs.org/vscode-web/-/vscode-web-${DOGFOOD_VERSION}.tgz"
-  tar -xzf "${TMP}/vscode-web.tgz" -C "${TMP}"
-  stage_vscode_tree "${TMP}/package/dist" "dogfood-npm ${DOGFOOD_VERSION}"
+  die "no owned vscode-web tree — build one via CI heavy_build=web artifact or scripts/build-web.sh --package, then re-run deploy. Dogfood vscode-web@1.91.1 fallback removed (UP2, docs/owned-web-151.md)"
 fi
 
 if [[ ! -f "${STAGE}/vscode/out/vs/loader.js" ]] \
@@ -255,7 +224,7 @@ du -sh "${STAGE}" "${STAGE}/vscode" "${STAGE}/extensions" "${STAGE}/debug" 2>/de
 oversized="$(find "${STAGE}" -type f ! -name '*.map' -size +"${MAX_FILE_BYTES}c" 2>/dev/null || true)"
 if [[ -n "${oversized}" ]]; then
   echo "${oversized}"
-  die "still have files >25MiB (Cloudflare Pages limit)"
+  die "still have files >26,214,400B (Cloudflare Pages limit)"
 fi
 echo "files: $(find "${STAGE}" -type f | wc -l)"
 
@@ -294,6 +263,6 @@ Git proxy healthz:       https://zcode-69r.pages.dev/git-proxy/healthz
 
 Notes:
   - Homepage is VS Code Web (browser mode), not the debug SPA.
-  - Owned 1.129 esbuild bundle may exceed Pages 25MiB/file; CDN uses dogfood AMD until split.
+  - Only owned bundles passing the UP2 gate ship; no dogfood fallback (docs/owned-web-151.md).
   - Remote REH mode still needs self-host (zcode serve / Docker).
 EOF

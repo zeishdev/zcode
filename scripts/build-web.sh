@@ -298,6 +298,11 @@ EOF
     log "Removing intermediate ${ROOT}/vscode-web (staged to dist/vscode-web)"
     rm -rf "${ROOT}/vscode-web"
   fi
+
+  # UP2 gate: owned-at-pin marker + every shipped file <= 26,214,400 B.
+  # A failing gate fails the package; there is no dogfood downgrade.
+  log "Checking owned bundle size gate (scripts/check-vscode-web-size.sh)"
+  bash "${ROOT}/scripts/check-vscode-web-size.sh" "${OUT_DIR}"
 }
 
 main() {
