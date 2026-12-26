@@ -8,7 +8,7 @@
 | **Document purpose** | Handoff for **any agent or engineer**: architecture, how systems connect, **done / in progress / remaining** |
 | **Last updated** | 2026-08-15 (welcome/webview and repository handoff) |
 | **Canonical design RFC** | [`docs/design-dual-mode-vscode-ide.md`](./docs/design-dual-mode-vscode-ide.md) |
-| **VS Code pin** | `1.129.0` → SHA `125df467…` ([`docs/vscode-pin.md`](./docs/vscode-pin.md)) |
+| **VS Code pin** | `1.151.1` → SHA `5333c1dd…` ([`docs/vscode-pin.md`](./docs/vscode-pin.md)); bump on `wave0-up1-up2-owned-web`, pending CI heavy_build=web |
 | **Status owner** | Update this file’s **Work tracker** whenever a work package finishes or starts |
 
 ---
@@ -198,7 +198,7 @@ Optional:
 | KD11 | `@vscode/test-web` never production | |
 | KD12 | No secrets in URL; HttpOnly cookies | |
 | KD17 | Brand ZCode / CLI `zcode` | |
-| KD21 | Pin latest stable VS Code at kickoff → **1.129.0** | Dogfood web package may lag |
+| KD21 | Pin latest stable VS Code at kickoff → **1.129.0**; Wave 0 UP1 bump → **1.151.1** (branch, pending CI) | Dogfood web package may lag; shipped path must not fall back silently |
 | KD22 | Track R ∥ Track B parallel | |
 
 ---
@@ -316,6 +316,17 @@ Product north star: **IDE does not depend on a server**. Same-origin only. See A
 | P4 | Billing metering | **deferred** | |
 | OQ10 | Cross-origin CDN shell cookies | **deferred** | same-origin product path accepted |
 
+### 4.8 Wave 0 — VS Code 1.151.1 owned web (UP1/UP2)
+
+Branch `wave0-up1-up2-owned-web`. Named plan docs
+(`docs/plan-vscode-1.151-browser-runtimes*.md`) are absent on main — see
+[`docs/owned-web-151.md`](./docs/owned-web-151.md) discrepancy note.
+
+| ID | Work package | Status | Last note |
+| --- | --- | --- | --- |
+| UP1 | Pin bump 1.129.0 → 1.151.1 (`5333c1dd…`) | **in_progress** | gitlink + pin docs; quilt-on-1.151 proven only by CI heavy_build=web |
+| UP2 | Owned-bundle every-file size gate ≤26,214,400 B (target ≤20 MiB), no silent 1.91.1 fallback | **in_progress** | gate script + CI/deploy wiring on branch; bundle PASS requires CI run |
+
 ---
 
 ## 5. Recommended work queue for the next agent
@@ -408,6 +419,7 @@ pnpm smoke            # lighter checks
 | [`docs/adr/0002-browser-remote-workspace-sync.md`](./docs/adr/0002-browser-remote-workspace-sync.md) | SA1 — bundle/tar sync for Tier 1 attach |
 | [`docs/spikes/remote-attach-no-reload.md`](./docs/spikes/remote-attach-no-reload.md) | RA0 — no-reload feasibility |
 | [`docs/vscode-pin.md`](./docs/vscode-pin.md) | Pin SHA / upgrade |
+| [`docs/owned-web-151.md`](./docs/owned-web-151.md) | UP1/UP2: 1.151.1 pin + owned-bundle size gate + CI commands |
 | [`docs/quilt-workflow.md`](./docs/quilt-workflow.md) | Patch discipline |
 | [`deploy/cloudflare/README.md`](./deploy/cloudflare/README.md) | Worker deploy |
 | [`AGENTS.md`](./AGENTS.md) | Short agent bootstrap |

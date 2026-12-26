@@ -2,12 +2,15 @@
 
 | Field | Value |
 | --- | --- |
-| **Policy** | Latest **stable** tag at kickoff (KD21) |
-| **Tag** | `1.129.0` |
-| **Commit SHA** | `125df4672b8a6a34975303c6b0baa124e560a4f7` |
+| **Policy** | Latest **stable** tag at kickoff (KD21); Wave 0 UP1 intentional bump to 1.151.1 |
+| **Tag** | `1.151.1` |
+| **Commit SHA** | `5333c1dd678257d8b3d71cbd683e0923ad2d3d0d` |
 | **Remote** | https://github.com/microsoft/vscode.git |
 | **Submodule path** | `vendor/vscode` |
-| **Pinned** | 2026-07-17 |
+| **Pinned** | 2026-12-26 (UP1; was `1.129.0` @ `125df467…`) |
+| **Node (.nvmrc @1.151.1)** | `24.22.3` |
+
+Tag corroborated 2026-12-26 by `git ls-remote https://github.com/microsoft/vscode.git refs/tags/1.151.1` and `gh api repos/microsoft/vscode/git/ref/tags/1.151.1` (lightweight tag → commit). See [owned-web-151.md](./owned-web-151.md) for the UP1/UP2 gate record.
 
 ## Workflow
 
