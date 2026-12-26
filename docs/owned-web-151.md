@@ -22,9 +22,19 @@ must be reconciled.
 | Submodule | `vendor/vscode` gitlink updated (no local checkout; ~7.5 GiB free) |
 | Node | `.nvmrc` @1.151.1 = `24.22.3` (CI already provisions Node 24) |
 
-Quilt patches (`patches/0001`–`0003`) are **not** re-verified against 1.151.1
-locally — heavy VS Code work is CI-only. Applicability is proven or refuted
-by the CI `heavy_build=web` run below (it runs `scripts/sync-vscode.sh`).
+Quilt patch refresh for 1.151.1 (CI run `51985608943` failed fast —
+`patch does not apply` on 0001 — then refreshed against the three upstream
+files at `5333c1dd…`, fetched individually; no local VS Code build):
+
+- `0001` — context drifted (target now line 68); regenerated, same semantic
+  change (`Event<SessionEvent>` annotation). `git apply --check` OK.
+- `0002` — **dropped**: `build/gulpfile.reh.ts` @1.151.1 no longer imports
+  `compileBuildWithManglingTask` (no mangling reference in the file), so the
+  patch target is gone. Removed from `patches/series`.
+- `0003` — applies cleanly unchanged (`git apply --check` rc=0).
+
+Full bundle applicability is still proven only by re-running CI
+`heavy_build=web` below (it runs `scripts/sync-vscode.sh` + package).
 
 ## UP2 — owned-bundle size gate (isolated from feature work)
 
