@@ -36,13 +36,18 @@ files at `5333c1dd…`, fetched individually; no local VS Code build):
 Full bundle applicability is still proven only by re-running CI
 `heavy_build=web` below (it runs `scripts/sync-vscode.sh` + package).
 
-CI run `52010190654` (2026-12-26): quilt sync + patch apply **PASS** on
-1.151.1. Owned package then failed at `npm ci`: upstream lockfile peer
-conflict (`@anthropic-ai/sdk@0.82.0` vs `claude-agent-sdk@0.3.304` peer
-`>=0.93.0`, `ERESOLVE`). `install_deps()` now retries loudly with
-`npm ci --legacy-peer-deps`; verdict awaits the rerun. (Unrelated monorepo
-`Build & test` typecheck failures in the same run — missing `@zcode/protocol`
-types — are pre-existing on this base, not UP1/UP2 scope.)
+CI runs `52010190654`, `52010751271`, `52011337626` (2026-12-26): quilt
+sync + patch apply **PASS** on 1.151.1 every time. Owned package failed at
+dependency install: `ERESOLVE` — `@anthropic-ai/sdk@0.82.0` vs
+`claude-agent-sdk@0.3.304` peer `>=0.93.0`. Root cause of the first two
+fix attempts missing: vscode@1.151.1 ships **no `package-lock.json`**
+(404 at the pin SHA), so `install_deps()` always took the plain
+`npm install` branch; attempt-marker logs in run `52011337626` proved the
+`npm ci` branch never executes. Both branches now retry loudly with
+`--legacy-peer-deps`; verdict awaits run `52011814664`. (Unrelated monorepo
+`Build & test` typecheck failures in the same runs — missing `@zcode/protocol`
+types in `apps/web`/`apps/cli`, untouched by this diff — are pre-existing
+on this base, not UP1/UP2 scope.)
 
 ## UP2 — owned-bundle size gate (isolated from feature work)
 
