@@ -116,7 +116,15 @@ install_deps() {
         npm ci --no-audit --no-fund --legacy-peer-deps
       }
     else
-      npm install --no-audit --no-fund
+      # No lockfile at the pin (verified: vscode@1.151.1 ships none), so
+      # this branch is the real path: fresh resolution hits the same
+      # upstream peer conflict. Same loud legacy-peer-deps retry.
+      log "install_deps: npm install attempt 1 (no lockfile at pin)"
+      npm install --no-audit --no-fund || {
+        warn "npm install failed on upstream peer conflict; retrying with --legacy-peer-deps"
+        log "install_deps: npm install attempt 2 (--legacy-peer-deps)"
+        npm install --no-audit --no-fund --legacy-peer-deps
+      }
     fi
   )
 }
