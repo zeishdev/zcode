@@ -105,7 +105,14 @@ install_deps() {
   (
     cd "${VSCODE}"
     if [[ -f package-lock.json ]]; then
-      npm ci --no-audit --no-fund
+      # Upstream 1.151.1 lockfile has a peer conflict (@anthropic-ai/sdk
+      # ^0.82.0 vs claude-agent-sdk peer >=0.93.0): plain `npm ci` ERESOLVEs
+      # (CI run 52010190654). Retry loudly with --legacy-peer-deps, matching
+      # how the lockfile was evidently generated; never silently.
+      if ! npm ci --no-audit --no-fund; then
+        warn "npm ci failed on upstream peer conflict; retrying with --legacy-peer-deps"
+        npm ci --no-audit --no-fund --legacy-peer-deps
+      fi
     else
       npm install --no-audit --no-fund
     fi

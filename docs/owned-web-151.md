@@ -36,6 +36,14 @@ files at `5333c1dd…`, fetched individually; no local VS Code build):
 Full bundle applicability is still proven only by re-running CI
 `heavy_build=web` below (it runs `scripts/sync-vscode.sh` + package).
 
+CI run `52010190654` (2026-12-26): quilt sync + patch apply **PASS** on
+1.151.1. Owned package then failed at `npm ci`: upstream lockfile peer
+conflict (`@anthropic-ai/sdk@0.82.0` vs `claude-agent-sdk@0.3.304` peer
+`>=0.93.0`, `ERESOLVE`). `install_deps()` now retries loudly with
+`npm ci --legacy-peer-deps`; verdict awaits the rerun. (Unrelated monorepo
+`Build & test` typecheck failures in the same run — missing `@zcode/protocol`
+types — are pre-existing on this base, not UP1/UP2 scope.)
+
 ## UP2 — owned-bundle size gate (isolated from feature work)
 
 Decisive gate: **every shipped file ≤ 26,214,400 B** (25 MiB Cloudflare Pages
