@@ -3,13 +3,13 @@
 #
 # Pages layout (product):
 #   /                 → VS Code Web workbench (apps/workbench)
-#   /vscode/*         → staged owned vscode-web static (UP2 gate enforced)
+#   /vscode/*         → staged owned vscode-web static (bundle size gate enforced)
 #   /extensions/*     → ZCode, theme, icon, and language web extensions
 #   /debug/*          → optional git SPA dogfood (apps/web)
 #   /git-proxy/*      → Pages Function (same-origin)
 #
 # Note: Cloudflare Pages max file size is 26,214,400 B (25 MiB) per file.
-# UP2: only an owned bundle at the docs/vscode-pin.md pin may ship, and every
+# Bundle size gate: only an owned bundle at the docs/vscode-pin.md pin may ship, and every
 # file must pass scripts/check-vscode-web-size.sh. There is no silent
 # vscode-web@1.91.1 fallback in the shipped path — oversize/missing owned
 # trees fail this deploy with the remediation instead.
@@ -165,7 +165,7 @@ elif [[ -d dist/vscode-web ]]; then
     || die "dist/vscode-web is not a Pages-safe owned bundle at the pin (see gate output above); refusing to substitute vscode-web@1.91.1"
   stage_vscode_tree "${ROOT}/dist/vscode-web" "dist/vscode-web (owned, gate passed)"
 else
-  die "no owned vscode-web tree — build one via CI heavy_build=web artifact or scripts/build-web.sh --package, then re-run deploy. Dogfood vscode-web@1.91.1 fallback removed (UP2, docs/owned-web-151.md)"
+  die "no owned vscode-web tree — build one via CI heavy_build=web artifact or scripts/build-web.sh --package, then re-run deploy. Dogfood vscode-web@1.91.1 fallback removed (bundle size gate, docs/owned-web-151.md)"
 fi
 
 if [[ ! -f "${STAGE}/vscode/out/vs/loader.js" ]] \
@@ -263,6 +263,6 @@ Git proxy healthz:       https://zcode-69r.pages.dev/git-proxy/healthz
 
 Notes:
   - Homepage is VS Code Web (browser mode), not the debug SPA.
-  - Only owned bundles passing the UP2 gate ship; no dogfood fallback (docs/owned-web-151.md).
+  - Only owned bundles passing the bundle size gate ship; no dogfood fallback (docs/owned-web-151.md).
   - Remote REH mode still needs self-host (zcode serve / Docker).
 EOF

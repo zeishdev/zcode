@@ -53,7 +53,7 @@ jobs:
       - name: Guard against test-web in release paths
         run: bash scripts/check-no-test-web-in-release.sh
 
-      - name: UP2 vscode-web size gate fixtures
+      - name: bundle size gate vscode-web size gate fixtures
         run: bash scripts/check-vscode-web-size.test.sh
 
   e2e:
@@ -224,7 +224,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash scripts/build-web.sh --package
 
-      - name: Verify owned marker + UP2 size gate
+      - name: Verify owned marker + bundle size gate size gate
         run: |
           test -f dist/vscode-web/.zcode-vscode-web.json
           grep -q '"source": "owned"' dist/vscode-web/.zcode-vscode-web.json

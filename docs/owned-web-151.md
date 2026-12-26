@@ -1,4 +1,4 @@
-# Owned VS Code Web 1.151.1 — UP1/UP2 gate record (Wave 0)
+# Owned VS Code Web 1.151.1 — gate record (Wave 0)
 
 Branch: `wave0-up1-up2-owned-web` · Base: `origin/main` @ `4c31290`
 
@@ -7,13 +7,13 @@ Branch: `wave0-up1-up2-owned-web` · Base: `origin/main` @ `4c31290`
 The Wave 0 assignment named `docs/plan-vscode-1.151-browser-runtimes.md` and
 `docs/plan-vscode-1.151-browser-runtimes-execution.md` §6.2, plus PLAN.md
 §4.8. None exist on `origin/main` (PLAN.md ends at §4.7; no `1.151` string
-anywhere in the tree). UP1/UP2 below therefore follow the assignment's stated
+anywhere in the tree). version bump and bundle size gate below therefore follow the assignment's stated
 specifics plus the in-tree upgrade procedure in [vscode-pin.md](./vscode-pin.md),
 and this gap is recorded rather than papered over with invented plan text.
 If §6.2 later lands on main with different steps, it governs and this file
 must be reconciled.
 
-## UP1 — pin bump 1.129.0 → 1.151.1
+## Version bump 1.129.0 → 1.151.1
 
 | Field | Value |
 | --- | --- |
@@ -47,9 +47,9 @@ fix attempts missing: vscode@1.151.1 ships **no `package-lock.json`**
 `--legacy-peer-deps`; verdict awaits run `52011814664`. (Unrelated monorepo
 `Build & test` typecheck failures in the same runs — missing `@zcode/protocol`
 types in `apps/web`/`apps/cli`, untouched by this diff — are pre-existing
-on this base, not UP1/UP2 scope.)
+on this base, not version bump and bundle size gate scope.)
 
-## UP2 — owned-bundle size gate (isolated from feature work)
+## Bundle size gate (isolated from feature work)
 
 Decisive gate: **every shipped file ≤ 26,214,400 B** (25 MiB Cloudflare Pages
 per-file limit), **target ≤ 20 MiB** (20,971,520 B, warn-only). No silent
@@ -80,5 +80,5 @@ Result: recorded in PLAN.md §4.8 / §10 on this branch after the run.
 Gate PASS requires: quilt sync OK on 1.151.1, `source=owned` marker at the
 pin commit, size gate exit 0. Any failure = branch evidence only, no PR.
 
-Rollback: `git revert` the UP1/UP2 commits (or delete the branch); the
+Rollback: `git revert` the version bump and bundle size gate commits (or delete the branch); the
 gitlink returns to `125df467…`. No other package is touched.

@@ -198,7 +198,7 @@ Optional:
 | KD11 | `@vscode/test-web` never production | |
 | KD12 | No secrets in URL; HttpOnly cookies | |
 | KD17 | Brand ZCode / CLI `zcode` | |
-| KD21 | Pin latest stable VS Code at kickoff → **1.129.0**; Wave 0 UP1 bump → **1.151.1** (branch, pending CI) | Dogfood web package may lag; shipped path must not fall back silently |
+| KD21 | Pin latest stable VS Code at kickoff → **1.129.0**; Wave 0 bump → **1.151.1** (branch, pending CI) | Dogfood web package may lag; shipped path must not fall back silently |
 | KD22 | Track R ∥ Track B parallel | |
 
 ---
@@ -316,7 +316,7 @@ Product north star: **IDE does not depend on a server**. Same-origin only. See A
 | P4 | Billing metering | **deferred** | |
 | OQ10 | Cross-origin CDN shell cookies | **deferred** | same-origin product path accepted |
 
-### 4.8 Wave 0 — VS Code 1.151.1 owned web (UP1/UP2)
+### 4.8 Wave 0 — VS Code 1.151.1 owned web (version bump and bundle size gate)
 
 Branch `wave0-up1-up2-owned-web`. Named plan docs
 (`docs/plan-vscode-1.151-browser-runtimes*.md`) are absent on main — see
@@ -324,8 +324,8 @@ Branch `wave0-up1-up2-owned-web`. Named plan docs
 
 | ID | Work package | Status | Last note |
 | --- | --- | --- | --- |
-| UP1 | Pin bump 1.129.0 → 1.151.1 (`5333c1dd…`) | **in_progress** | gitlink + pin docs; quilt-on-1.151 proven only by CI heavy_build=web |
-| UP2 | Owned-bundle every-file size gate ≤26,214,400 B (target ≤20 MiB), no silent 1.91.1 fallback | **in_progress** | gate script + CI/deploy wiring on branch; bundle PASS requires CI run |
+| version bump | Pin bump 1.129.0 → 1.151.1 (`5333c1dd…`) | **in_progress** | gitlink + pin docs; quilt-on-1.151 proven only by CI heavy_build=web |
+| bundle size gate | Owned-bundle every-file size gate ≤26,214,400 B (target ≤20 MiB), no silent 1.91.1 fallback | **in_progress** | gate script + CI/deploy wiring on branch; bundle PASS requires CI run |
 
 ---
 
@@ -419,7 +419,7 @@ pnpm smoke            # lighter checks
 | [`docs/adr/0002-browser-remote-workspace-sync.md`](./docs/adr/0002-browser-remote-workspace-sync.md) | SA1 — bundle/tar sync for Tier 1 attach |
 | [`docs/spikes/remote-attach-no-reload.md`](./docs/spikes/remote-attach-no-reload.md) | RA0 — no-reload feasibility |
 | [`docs/vscode-pin.md`](./docs/vscode-pin.md) | Pin SHA / upgrade |
-| [`docs/owned-web-151.md`](./docs/owned-web-151.md) | UP1/UP2: 1.151.1 pin + owned-bundle size gate + CI commands |
+| [`docs/owned-web-151.md`](./docs/owned-web-151.md) | version bump and bundle size gate: 1.151.1 pin + owned-bundle size gate + CI commands |
 | [`docs/quilt-workflow.md`](./docs/quilt-workflow.md) | Patch discipline |
 | [`deploy/cloudflare/README.md`](./deploy/cloudflare/README.md) | Worker deploy |
 | [`AGENTS.md`](./AGENTS.md) | Short agent bootstrap |
@@ -473,6 +473,6 @@ pnpm smoke            # lighter checks
 | 2026-08-14 | **B8e**: added `zcode-welcome`; VS Code Getting Started is no longer the startup editor, and the ZCode welcome panel only accepts an HTTP(S) Git repository URL |
 | 2026-08-15 | **B8f**: use the reliable built-in Welcome page on CDN-hosted VS Code Web; pass `/#https://...` repository handoffs through transient product configuration so the extension host receives them |
 | 2026-08-15 | **B8g**: stage Open VSX grammars in Cloudflare Pages (including Bazel); Explorer Workspace Status view now reports filesystem preparation, clone progress, empty workspaces, and remote connection state instead of presenting a blank tree |
-| 2026-12-26 | **UP1/UP2 (branch)**: pin 1.129.0 → 1.151.1 (`5333c1dd…`); UP2 every-file ≤26,214,400 B gate (20 MiB target warn), deploy dogfood fallback removed; bundle verdict pending CI `heavy_build=web` — see §4.8 |
+| 2026-12-26 | **version bump and bundle size gate (branch)**: pin 1.129.0 → 1.151.1 (`5333c1dd…`); bundle size gate: every-file ≤26,214,400 B gate (20 MiB target warn), deploy dogfood fallback removed; bundle verdict pending CI `heavy_build=web` — see §4.8 |
 
 **When you complete work:** set the package **Status** to `done`, add a one-line **Last note** (commit SHA or PR), and append a row to §10.

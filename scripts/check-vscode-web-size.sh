@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# UP2 gate: owned VS Code Web bundle must be the pinned build and every
+# Bundle size gate: owned VS Code Web bundle must be the pinned build and every
 # shipped file must fit the Cloudflare Pages per-file limit.
 #   hard limit: 26,214,400 B (25 MiB)  — any file over this fails
 #   target:     20 MiB (20,971,520 B)  — warn only
