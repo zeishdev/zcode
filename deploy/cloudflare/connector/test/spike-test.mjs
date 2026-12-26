@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * SB9 spike harness: proves the connector<->gateway protocol against a
+ * free-connector spike harness: proves the connector<->gateway protocol against a
  * loopback REH stand-in (HTTP + minimal RFC6455 WS echo server, built-ins
  * only). Run against `wrangler dev --local` for the local simulator proof,
  * or against the deployed workers.dev URL for the live free-tier proof.
  *
- *   SB9_GATEWAY=http://127.0.0.1:8791 SB9_ENROLL_SECRET=… SB9_SESSION_SECRET=… \
+ *   CONNECTOR_GATEWAY=http://127.0.0.1:8791 CONNECTOR_ENROLL_SECRET=… CONNECTOR_SESSION_SECRET=… \
  *     node test/spike-test.mjs
  *
  * Exit 0 only if every check passes. Prints one JSON result line per check
@@ -21,12 +21,12 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const connectorPath = join(here, '..', 'connector.mjs');
 
-const gateway = (process.env.SB9_GATEWAY ?? 'http://127.0.0.1:8791').replace(/\/$/, '');
-const enrollSecret = process.env.SB9_ENROLL_SECRET ?? '';
-const sessionSecret = process.env.SB9_SESSION_SECRET ?? '';
+const gateway = (process.env.CONNECTOR_GATEWAY ?? 'http://127.0.0.1:8791').replace(/\/$/, '');
+const enrollSecret = process.env.CONNECTOR_ENROLL_SECRET ?? '';
+const sessionSecret = process.env.CONNECTOR_SESSION_SECRET ?? '';
 const REH_PORT = 18081;
 if (!enrollSecret || !sessionSecret) {
-  console.error('harness: SB9_ENROLL_SECRET and SB9_SESSION_SECRET required');
+  console.error('harness: CONNECTOR_ENROLL_SECRET and CONNECTOR_SESSION_SECRET required');
   process.exit(2);
 }
 
@@ -82,8 +82,8 @@ class FrameParser {
 const rehServer = createServer((req, res) => {
   const url = new URL(req.url, 'http://127.0.0.1');
   if (req.method === 'GET' && url.pathname === '/version') {
-    res.writeHead(200, { 'content-type': 'application/json', 'x-reh-standin': 'sb9' });
-    res.end(JSON.stringify({ tag: 'sb9-standin-1.151.1', authority: 'test' }));
+    res.writeHead(200, { 'content-type': 'application/json', 'x-reh-standin': 'connector' });
+    res.end(JSON.stringify({ tag: 'connector-standin-1.151.1', authority: 'test' }));
     return;
   }
   if (req.method === 'POST' && url.pathname === '/echo') {
@@ -128,7 +128,7 @@ check('standin_listening', true, `127.0.0.1:${REH_PORT}`);
 const enrollRes = await fetch(`${gateway}/v1/enroll`, {
   method: 'POST',
   headers: { 'content-type': 'application/json', 'x-enroll-secret': enrollSecret },
-  body: JSON.stringify({ name: 'sb9-harness' }),
+  body: JSON.stringify({ name: 'connector-harness' }),
 });
 check('enroll_http', enrollRes.ok, `HTTP ${enrollRes.status}`);
 const { deviceId, token } = await enrollRes.json();
@@ -141,7 +141,7 @@ let connectorProc = null;
 let connectorLog = '';
 function startConnector() {
   connectorProc = spawn(process.execPath, [connectorPath, '--gateway', gateway, '--reh', `http://127.0.0.1:${REH_PORT}`], {
-    env: { ...process.env, ZCODE_CONNECTOR_DEVICE_ID: deviceId, ZCODE_CONNECTOR_TOKEN: token, ZCODE_SB9_GATEWAY: '' },
+    env: { ...process.env, ZCODE_CONNECTOR_DEVICE_ID: deviceId, ZCODE_CONNECTOR_TOKEN: token, ZCODE_CONNECTOR_GATEWAY: '' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   connectorProc.stdout.on('data', (d) => { connectorLog += d; });
@@ -189,8 +189,8 @@ check('connector_online', onlineOk, onlineOk ? 'HTTP proxy reachable within 15 s
   const t0 = Date.now();
   const r = await gwFetch('/version');
   const body = await r.json().catch(() => ({}));
-  check('http_get_proxy', r.ok && body.tag === 'sb9-standin-1.151.1', `HTTP ${r.status} in ${Date.now() - t0} ms`);
-  check('http_get_header', r.headers.get('x-reh-standin') === 'sb9', `x-reh-standin=${r.headers.get('x-reh-standin')}`);
+  check('http_get_proxy', r.ok && body.tag === 'connector-standin-1.151.1', `HTTP ${r.status} in ${Date.now() - t0} ms`);
+  check('http_get_header', r.headers.get('x-reh-standin') === 'connector', `x-reh-standin=${r.headers.get('x-reh-standin')}`);
 }
 // HTTP POST echo (64 KiB) through gateway.
 {
@@ -222,7 +222,7 @@ async function openBrowserWs(relayPath) {
     client.addEventListener('error', (ev) => reject(new Error(`ws open failed: ${ev.type} ${ev.message ?? ''}`)), { once: true });
     client.addEventListener('close', (ev) => reject(new Error(`ws closed during open: code=${ev.code} reason=${ev.reason}`)), { once: true });
   });
-  client.send(`sb9-ticket:${ticket}`);
+  client.send(`connector-ticket:${ticket}`);
   return client;
 }
 function wsEchoOnce(client, payload, isText) {
@@ -240,8 +240,8 @@ let browserWs = null;
 try {
   browserWs = await openBrowserWs('/ws-echo');
   const t0 = Date.now();
-  const echoed = await wsEchoOnce(browserWs, 'hello-sb9', true);
-  check('ws_text_echo', echoed === 'hello-sb9', `echo in ${Date.now() - t0} ms`);
+  const echoed = await wsEchoOnce(browserWs, 'hello-connector', true);
+  check('ws_text_echo', echoed === 'hello-connector', `echo in ${Date.now() - t0} ms`);
   // Latency sample: 20 small echoes.
   const times = [];
   for (let i = 0; i < 20; i++) {

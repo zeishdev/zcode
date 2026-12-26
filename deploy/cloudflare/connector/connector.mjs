@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * SB9 spike connector: outbound-only bridge from this machine to a free
+ * free-connector spike connector: outbound-only bridge from this machine to a free
  * Cloudflare Worker+DO gateway (option a), forwarding to a loopback REH.
  *
  *   node connector.mjs --gateway https://<worker> --reh http://127.0.0.1:18081
@@ -12,7 +12,7 @@
  *
  * Flags:
  *   --enroll                   enroll this device (prints id; token to a 0600 file)
- *   --token-file <path>        write/read token file (default: ~/.zcode-sb9-token)
+ *   --token-file <path>        write/read token file (default: ~/.zcode-connector-token)
  *   --gateway <url>            gateway origin (required)
  *   --reh <url>                loopback REH origin (default http://127.0.0.1:18081)
  *
@@ -37,9 +37,9 @@ function parseArgs(argv) {
 }
 
 const args = parseArgs(process.argv.slice(2));
-const gateway = (args.gateway ?? process.env.ZCODE_SB9_GATEWAY ?? '').replace(/\/$/, '');
+const gateway = (args.gateway ?? process.env.ZCODE_CONNECTOR_GATEWAY ?? '').replace(/\/$/, '');
 const reh = (args.reh ?? process.env.ZCODE_REH_URL ?? 'http://127.0.0.1:18081').replace(/\/$/, '');
-const tokenFile = args.tokenFile ?? join(homedir(), '.zcode-sb9-token');
+const tokenFile = args.tokenFile ?? join(homedir(), '.zcode-connector-token');
 
 if (!gateway) {
   console.error('connector: --gateway <worker origin> is required');
@@ -59,7 +59,7 @@ if (args.enroll) {
   const res = await fetch(`${gateway}/v1/enroll`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-enroll-secret': secret },
-    body: JSON.stringify({ name: `sb9-spike-${process.platform}` }),
+    body: JSON.stringify({ name: `connector-spike-${process.platform}` }),
   });
   if (!res.ok) {
     console.error(`connector: enroll failed HTTP ${res.status}`);

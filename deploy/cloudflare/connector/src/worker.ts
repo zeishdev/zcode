@@ -1,5 +1,5 @@
 /**
- * SB9 spike (option a): ZCode connector over WSS terminated by a free
+ * free-connector spike (option a): ZCode connector over WSS terminated by a free
  * Worker + Durable Object (SQLite backend).
  *
  * Topology (no inbound ports on the user machine, no shared Wisp):
@@ -7,7 +7,7 @@
  *
  * The user's connector dials OUT to /connector/ws and authenticates with the
  * first frame (device token in the frame body, never in a URL). Browser-side
- * product auth is the SB4 host-only cookie bridge; this spike stands in with
+ * product auth is the host-only cookie bridge (follow-up remote-auth package); this spike stands in with
  * an `x-zcode-session` header (HTTP) and a short-lived single-use ticket sent
  * as the first WS frame (WS), because Node test clients cannot set cookies.
  *
@@ -18,8 +18,8 @@
 
 export interface Env {
   CONNECTOR_HUB: DurableObjectNamespace;
-  SB9_ENROLL_SECRET?: string;
-  SB9_SESSION_SECRET?: string;
+  CONNECTOR_ENROLL_SECRET?: string;
+  CONNECTOR_SESSION_SECRET?: string;
 }
 
 const CONNECTOR_TAG_PREFIX = 'connector:';
@@ -88,7 +88,7 @@ export default {
 
     // Enrollment / revocation: secret only in header, token only in POST body.
     if (path === '/v1/enroll' && request.method === 'POST') {
-      if (!env.SB9_ENROLL_SECRET || request.headers.get('x-enroll-secret') !== env.SB9_ENROLL_SECRET) {
+      if (!env.CONNECTOR_ENROLL_SECRET || request.headers.get('x-enroll-secret') !== env.CONNECTOR_ENROLL_SECRET) {
         return json({ error: 'unauthorized' }, 401);
       }
       const body = (await request.json().catch(() => ({}))) as { name?: string };
@@ -106,7 +106,7 @@ export default {
     }
 
     if (path === '/v1/revoke' && request.method === 'POST') {
-      if (!env.SB9_ENROLL_SECRET || request.headers.get('x-enroll-secret') !== env.SB9_ENROLL_SECRET) {
+      if (!env.CONNECTOR_ENROLL_SECRET || request.headers.get('x-enroll-secret') !== env.CONNECTOR_ENROLL_SECRET) {
         return json({ error: 'unauthorized' }, 401);
       }
       const body = (await request.json().catch(() => ({}))) as { deviceId?: string };
@@ -114,7 +114,7 @@ export default {
       const stub = env.CONNECTOR_HUB.get(env.CONNECTOR_HUB.idFromName(`device:${body.deviceId}`));
       await stub.fetch('https://do/internal/revoke', {
         method: 'POST',
-        headers: { 'x-sb9-device-id': body.deviceId },
+        headers: { 'x-connector-device-id': body.deviceId },
       });
       return json({ revoked: true });
     }
@@ -132,13 +132,13 @@ export default {
       // header so the DO can tag the hibernatable socket correctly from the
       // start (tags are immutable). The credential is never in the URL.
       const headers = new Headers(request.headers);
-      headers.set('x-sb9-device-id', deviceId);
+      headers.set('x-connector-device-id', deviceId);
       return stub.fetch(new Request(`https://do/connector-ws${url.search}`, { headers }));
     }
 
-    // Browser-side session gate (spike stand-in for the SB4 cookie bridge).
+    // Browser-side session gate (spike stand-in for the host-only cookie bridge package).
     const sessionOk =
-      !!env.SB9_SESSION_SECRET && request.headers.get('x-zcode-session') === env.SB9_SESSION_SECRET;
+      !!env.CONNECTOR_SESSION_SECRET && request.headers.get('x-zcode-session') === env.CONNECTOR_SESSION_SECRET;
 
     // Single-use WS ticket minting (header-authed, ticket returned in body).
     if (path === '/v1/ticket' && request.method === 'POST') {
@@ -168,7 +168,7 @@ export default {
         // as its first frame (see DO). Forward the original upgrade request
         // (path rewritten) so the 101 pair propagates back through the Worker.
         const headers = new Headers(request.headers);
-        headers.set('x-sb9-relay-path', relayPath);
+        headers.set('x-connector-relay-path', relayPath);
         return stub.fetch(new Request('https://do/browser-ws', { headers }));
       }
       if (!sessionOk) return json({ error: 'unauthorized' }, 401);
@@ -186,7 +186,7 @@ export default {
       });
     }
 
-    if (path === '/healthz') return json({ ok: true, service: 'zcode-sb9-connector-spike' });
+    if (path === '/healthz') return json({ ok: true, service: 'zcode-connector-spike-spike' });
     return json({ error: 'not_found', path }, 404);
   },
 };
@@ -263,7 +263,7 @@ export class ConnectorHub implements DurableObject {
     }
 
     if (url.pathname === '/internal/revoke' && request.method === 'POST') {
-      const deviceId = request.headers.get('x-sb9-device-id') ?? '';
+      const deviceId = request.headers.get('x-connector-device-id') ?? '';
       if (deviceId) {
         this.state.storage.sql.exec(
           'UPDATE devices SET revoked = 1 WHERE device_id = ?',
@@ -289,7 +289,7 @@ export class ConnectorHub implements DurableObject {
     }
 
     if (url.pathname === '/connector-ws') {
-      const deviceId = request.headers.get('x-sb9-device-id') ?? '';
+      const deviceId = request.headers.get('x-connector-device-id') ?? '';
       if (!deviceId) return json({ error: 'missing device id' }, 400);
       const pair = new WebSocketPair();
       const [client, server] = Object.values(pair) as WebSocket[];
@@ -299,7 +299,7 @@ export class ConnectorHub implements DurableObject {
     }
 
     if (url.pathname === '/browser-ws') {
-      const relayPath = request.headers.get('x-sb9-relay-path') ?? '/';
+      const relayPath = request.headers.get('x-connector-relay-path') ?? '/';
 
       // The DO instance is per-device; find its deviceId from its own table.
       const dev = this.state.storage.sql.exec(
@@ -365,8 +365,8 @@ export class ConnectorHub implements DurableObject {
       if (!socketAttach.ticketDone) {
         // First browser frame must present a single-use ticket minted by
         // POST /v1/ticket. Nothing is forwarded upstream before this passes.
-        const presented = typeof message === 'string' && message.startsWith('sb9-ticket:')
-          ? message.slice('sb9-ticket:'.length)
+        const presented = typeof message === 'string' && message.startsWith('connector-ticket:')
+          ? message.slice('connector-ticket:'.length)
           : '';
         const ticketHash = presented ? await sha256Hex(presented) : '';
         const cur = this.state.storage.sql.exec(

@@ -1,4 +1,4 @@
-# SB9 — Free connect-own-server transport spike (Wave 0)
+# free-connector spike — Free connect-own-server transport spike (Wave 0)
 
 ## Verdict
 
@@ -6,9 +6,9 @@
 (19/19 harness checks, below), but the live Workers Free deploy could not be
 measured in this environment: `wrangler deploy` fails with the configured
 API token (`Authentication error [code: 10000]` on `/memberships`; the token
-lacks Workers Scripts edit permission). Per §4 SB9 / §6.4, quota and
+lacks Workers Scripts edit permission). Per §4 free-connector spike / §6.4, quota and
 billing-safety must be *shown*, not assumed — so the gate stays closed until
-the live run passes with a token that can deploy. SB10 must not start on
+the live run passes with a token that can deploy. the one-click remote package must not start on
 this evidence alone.
 
 This is a spike prototype only (`deploy/cloudflare/connector/`); no product
@@ -27,8 +27,8 @@ integration until the gate passes.
 ## Measured results (local simulator, wrangler 4.66.0, Node v24.22.3)
 
 ```
-wrangler dev --local --port 8793 --var SB9_ENROLL_SECRET:<test> --var SB9_SESSION_SECRET:<test>
-SB9_GATEWAY=http://127.0.0.1:8793 SB9_ENROLL_SECRET=<test> SB9_SESSION_SECRET=<test> \
+wrangler dev --local --port 8793 --var CONNECTOR_ENROLL_SECRET:<test> --var CONNECTOR_SESSION_SECRET:<test>
+CONNECTOR_GATEWAY=http://127.0.0.1:8793 CONNECTOR_ENROLL_SECRET=<test> CONNECTOR_SESSION_SECRET=<test> \
   node test/spike-test.mjs
 ```
 
@@ -60,7 +60,7 @@ free-tier latency/CPU measurements.
 - DO storage is minimal: one row per device, one row per outstanding
   single-use ticket (pruned on mint). **No per-frame writes**; sockets use
   the WebSocket Hibernation API so an idle DO is not billed duration.
-- Free-plan limits to verify on the live run (per §4 SB9): 100k req/day,
+- Free-plan limits to verify on the live run (per §4 free-connector spike): 100k req/day,
   10 ms CPU/request, 128 MB, 6 pending outbound connections, DO WebSocket
   message billing. Quota exhaustion must fail closed with no auto-upgrade —
   the prototype already fails closed (401/403/503/504 paths above); live
@@ -76,11 +76,11 @@ With a Cloudflare API token holding Workers Scripts:Edit on a Free account:
 
 ```
 cd deploy/cloudflare/connector
-npx wrangler secret put SB9_ENROLL_SECRET
-npx wrangler secret put SB9_SESSION_SECRET
+npx wrangler secret put CONNECTOR_ENROLL_SECRET
+npx wrangler secret put CONNECTOR_SESSION_SECRET
 npx wrangler deploy
-SB9_GATEWAY=https://zcode-sb9-connector.<account>.workers.dev \
-SB9_ENROLL_SECRET=… SB9_SESSION_SECRET=… node test/spike-test.mjs
+CONNECTOR_GATEWAY=https://zcode-connector-spike.<account>.workers.dev \
+CONNECTOR_ENROLL_SECRET=… CONNECTOR_SESSION_SECRET=… node test/spike-test.mjs
 ```
 
 Gate passes when the live run is 19/19 and the free-plan limits above are
