@@ -196,7 +196,13 @@ Runner exit codes: `url` 0, `blob` 0, `blockdevice` (worker) 1,
 Re-attempted 2026-12-27 (consolidation follow-up): Firefox still not
 installed (no `/Applications/Firefox.app`, nothing on PATH, no Playwright
 browser builds cached); Safari still present but automation still blocked
-by the same GUI setting, which was not changed unasked. Per execution
+by the same GUI setting. The owner then granted permission to proceed;
+enabling via AppleScript GUI scripting was attempted and macOS refused:
+`osascript is not allowed assistive access (-1719)` — the TCC
+Accessibility gate is per-app and chat permission does not grant it. The
+setting therefore remains off; turning it on takes the owner ~10 seconds
+(Safari Settings → Advanced → "Allow remote automation") or granting
+Accessibility to the terminal app in System Settings. Per execution
 plan §3 step 5 ("if unavailable in the agent environment, record exact
 unverified status and don't claim it"), the PASS above remains scoped to
 Chrome 159 only. No owner waiver is needed for the gate as written; a
