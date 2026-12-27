@@ -66,24 +66,39 @@ followed (runs `52151367490`, `52152452317`, 2026-12-27):
 | Unminified (`vscode-web-ci`) | 53,173,371 B | 53,150,914 B | 2 over cap (112 MB / 111 MB) |
 | Upstream minified (`vscode-web-min-ci`) | 26,778,064 B | 26,734,736 B | 0 (82 stripped in staging; upstream points maps at a CDN base) |
 | + terser second pass (oversize files only) | 26,692,351 B | 26,645,250 B | 0 |
+| + multi-entry splitting (quilt patch `0004`) | 1,763,984 B entry | 1,744,081 B entry | 0 (83 stripped) |
 
 Cap is 26,214,400 B (target ≤20 MiB). After minify + terser the two main
-bundles are still over by 477,951 B and 430,850 B (~1.7%).
+bundles were still over by 477,951 B and 430,850 B (~1.7%).
 
-**Gate verdict: FAIL (fail-closed), unchanged.** Remaining step per
-execution plan UP5 step 1: real chunking. Upstream `build/next/bundle.ts`
-bundles each entry (`format: 'esm'`, no `splitting`) in separate builds,
-so the workbench and sessions entries each duplicate the shared core.
-Chunking means a quilt patch to `build/next` making one multi-entry
-esbuild build with `splitting: true` and bounded chunk names, loader/
-manifest updates, and browser-boot proof — substantial upstream-build
-surgery that needs its own focused effort with CI iterations; it was not
-attempted blind here. Until it passes: no deploy of this bundle (the
-deploy script already fails closed; no dogfood fallback). The monorepo
-`Build & test` / Playwright failures seen in earlier runs were separately
-fixed (missing workspace dependency edge, turbo build ordering, disposable
-status provider, Playwright exclusion from the unit-test step) and are
-green on this branch since run `52152454647`.
+Real chunking landed as quilt patch
+`patches/0004-build-next-web-splitting.patch`: for the `web` target, the
+two CSS-bundling entries (workbench + sessions mains) build in ONE
+esbuild build with `splitting: true` and `chunks/chunk-[hash]` names
+(`ZCODE_WEB_SPLITTING=0` opts out). Entry output paths are unchanged, so
+the loader/manifest needs no changes; shared core code lands in common
+chunks instead of being duplicated per entry.
+
+Run `52154584164` (2026-12-27): quilt PASS, minified+splitting package
+built, owned marker verified, size gate **PASS** — largest shipped file
+`out/chunks/chunk-PCYGCQS3.js` 25,099,834 B ≤ 26,214,400 B cap (1,702
+files; next largest 9,715,238 B). The ≤20 MiB target is still missed by
+the shared chunk (warn-only in the gate script). Browser proof: the CI
+artifact (58,872,151 B) was downloaded, served locally, and loaded in
+headless Chrome — the workbench entry (1,763,984 B) imported the shared
+chunk (server log `SERVED /out/chunks/chunk-PCYGCQS3.js 25099834`) and
+executed (`ENTRY_OK`). Full product boot still goes through the ZCode
+host's own bootstrap (M0d dual bootstrap), as before.
+
+**Gate verdict: PASS (hard cap).** Every shipped file ≤ 26,214,400 B,
+owned marker intact, no R2 proxy, no 1.91.1 fallback (deploy remains
+fail-closed). Residual: shared chunk exceeds the 20 MiB target; shrinking
+it further needs finer-grained splitting (more entries in the shared
+build) and is not required by the cap. The monorepo `Build & test` /
+Playwright failures seen in earlier runs were separately fixed (missing
+workspace dependency edge, turbo build ordering, disposable status
+provider, Playwright exclusion from the unit-test step) and are green on
+this branch since run `52152454647`.
 
 ## Bundle size gate (isolated from feature work)
 

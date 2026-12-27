@@ -342,7 +342,7 @@ state; the plan docs above govern remaining packages.
 | ID | Work package | Status | Last note |
 | --- | --- | --- | --- |
 | version bump | Pin bump 1.129.0 → 1.151.1 (`5333c1dd…`) | **done** | Quilt sync + patches PASS on 1.151.1 in CI (runs `52010190654`→`52013958223`); install is pnpm-based upstream — see gate record |
-| bundle size gate | Owned-bundle every-file size gate ≤26,214,400 B (target ≤20 MiB), no silent 1.91.1 fallback | **blocked** | Gate **FAIL**: minified + terser measured workbench 26,692,351 B / sessions 26,645,250 B vs 26,214,400 B cap (runs `52151367490`, `52152452317`); maps stripped (0 shipped). Next: multi-entry esbuild splitting patch in upstream `build/next` + loader/manifest + browser proof. No deploy until passes — see `docs/owned-web-151.md` |
+| bundle size gate | Owned-bundle every-file size gate ≤26,214,400 B (target ≤20 MiB), no silent 1.91.1 fallback | **done** | Gate **PASS** (hard cap): multi-entry splitting patch `0004` — largest file `out/chunks/chunk-PCYGCQS3.js` 25,099,834 B ≤ 26,214,400 B, entries ~1.75 MB, 0 maps shipped (run `52154584164`); headless-Chrome probe imported entry + chunk OK. 20 MiB target missed by shared chunk (warn-only) — see `docs/owned-web-151.md` |
 
 ---
 
