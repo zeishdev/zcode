@@ -253,6 +253,30 @@ strip_source_maps() {
       done || true
 }
 
+# Second-pass minify for any staged script still over the deploy cap.
+# Upstream esbuild minification measured 26,778,064 B / 26,734,736 B on the
+# two main bundles (cap 26,214,400 B, CI run 52151367490) — ~2% over, so a
+# conservative terser pass (no property mangling, script mode) is applied
+# only to oversize files. The size gate afterwards remains decisive.
+CAP_BYTES=26214400
+shrink_oversize_js() {
+  local dir="$1"
+  [[ "${ZCODE_SKIP_TERSER:-0}" == "1" ]] && return 0
+  local f before after
+  while IFS= read -r -d '' f; do
+    before=$(wc -c < "$f" | tr -d ' ')
+    log "shrink_oversize_js: terser pass on ${f} (${before} B)"
+    if npx -y terser@5 "${f}" --compress passes=2,ecma=2022 --mangle --output "${f}.terser.tmp"; then
+      mv "${f}.terser.tmp" "${f}"
+      after=$(wc -c < "$f" | tr -d ' ')
+      log "shrink_oversize_js: ${before} -> ${after} B"
+    else
+      warn "terser failed on ${f} — left unchanged, gate will decide"
+      rm -f "${f}.terser.tmp"
+    fi
+  done < <(find "${dir}" -name '*.js' -type f -size +"${CAP_BYTES}"c -print0 2>/dev/null)
+}
+
 package_web() {
   local ok=0 strategy=""
   local strategies=(strategy_vscode_web_min_ci strategy_vscode_web_ci strategy_without_mangling_min_ci strategy_vscode_web_min)
@@ -352,6 +376,7 @@ package_web() {
   # Ship no source maps (see strip_source_maps): packaged upstream trees
   # already exclude them; intermediate esbuild trees do not.
   strip_source_maps "${OUT_DIR}"
+  shrink_oversize_js "${OUT_DIR}"
 
   cat > "${OUT_DIR}/.zcode-vscode-web.json" <<EOF
 {
