@@ -193,6 +193,16 @@ Runner exit codes: `url` 0, `blob` 0, `blockdevice` (worker) 1,
 | Firefox | not installed (no `/Applications/Firefox.app`, no `firefox` on PATH) | **UNVERIFIED** — not claimed; needs a Firefox 153+ install + runner (CDP runner is Chrome-specific) |
 | Safari | 27.2 (22625.2.8.11.9) via safaridriver, macOS 27.2.1 | **UNVERIFIED** — session creation returned HTTP 500: `Could not create a session: You must enable 'Allow remote automation' in the Developer section of Safari Settings to control Safari via WebDriver.` Enabling that GUI setting was not done unasked |
 
+Re-attempted 2026-12-27 (consolidation follow-up): Firefox still not
+installed (no `/Applications/Firefox.app`, nothing on PATH, no Playwright
+browser builds cached); Safari still present but automation still blocked
+by the same GUI setting, which was not changed unasked. Per execution
+plan §3 step 5 ("if unavailable in the agent environment, record exact
+unverified status and don't claim it"), the PASS above remains scoped to
+Chrome 159 only. No owner waiver is needed for the gate as written; a
+waiver would only be needed to claim Firefox/Safari support, which we do
+not claim.
+
 ## Gate checklist (execution plan §3 browser runtime spike)
 
 - [x] Rebuilt image boots in worker with 2 CPUs in Chrome (`blob`, 113 ms, `cpus: 2`, 2 JIT CPUs)
