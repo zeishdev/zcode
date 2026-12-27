@@ -11,6 +11,14 @@ billing-safety must be *shown*, not assumed — so the gate stays closed until
 the live run passes with a token that can deploy. the one-click remote package must not start on
 this evidence alone.
 
+Re-attempted 2026-12-27 after the owner granted permission to proceed:
+`wrangler deploy --dry-run` passes (local bundle only, 15.89 KiB) but the
+real `wrangler deploy` still exits 1 at account authentication — the
+configured token is unchanged and still lacks Workers Scripts:Edit.
+Nothing was published. Gate remains FAIL (fail-closed) until a token with
+Workers Scripts:Edit is supplied via wrangler secret / protected env
+(never chat, URL, argv, log, or committed file).
+
 This is a spike prototype only (`deploy/cloudflare/connector/`); no product
 integration until the gate passes.
 
