@@ -1,0 +1,4 @@
+# free-connector spike local state — never commit (may contain secrets)
+.wrangler/
+.dev.vars
+.dev.vars.*

@@ -255,6 +255,7 @@ Update the **Status** column and **Last note** when you finish a package. Prefer
 | R4 | Docker image + compose | **done** | single service; polish non-root later |
 | R5 | CLI `zcode serve` | **done** | |
 | R6 | Terminal/LSP verified e2e against REH | **done** | STRICT workbench green; PTY via shortcuts+palette + `printf zcode_echo_ok`; hard-fail with `ZCODE_E2E_REH_PTY_REQUIRED=1` |
+| Free connector spike | Free connect-own-server transport spike (connector over WSS → Worker + SQLite DO) | **blocked** | Gate **FAIL (fail-closed)**: local harness 19/19 PASS (HTTP/WS proxy, 1 MiB frame, reconnect, revoke 403, no secrets in URL/argv/logs); live Workers Free deploy blocked — API token lacks Workers Scripts:Edit (code 10000), quota/billing-safety unmeasured. See `docs/spikes/free-connector-transport-spike.md` |
 
 ### 4.4 Merge — Workbench product
 
