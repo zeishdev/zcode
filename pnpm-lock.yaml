@@ -35,6 +35,9 @@ importers:
       '@zcode/browser-agent':
         specifier: workspace:*
         version: link:../../packages/browser-agent
+      '@zcode/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
       '@zcode/shell':
         specifier: workspace:*
         version: link:../../packages/shell

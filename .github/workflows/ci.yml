@@ -76,12 +76,15 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build surfaces
-        run: |
-          pnpm --filter @zcode/cli build
-          pnpm --filter @zcode/web build
-          pnpm --filter zcode-browser-fs build
-          pnpm --filter zcode-git build
-          pnpm --filter @zcode/workbench build
+        # One turbo invocation so workspace dependencies build first
+        # (^build edges); per-package `pnpm --filter X build` here failed
+        # with TS2307 on @zcode/server/@zcode/git-proxy types (base main
+        # run 52150660524 reproduced it).
+        run: >-
+          pnpm turbo run build
+          --filter=@zcode/cli --filter=@zcode/web
+          --filter=zcode-browser-fs --filter=zcode-git
+          --filter=@zcode/workbench
 
       - name: Stage vscode-web (dogfood)
         run: bash scripts/fetch-vscode-web.sh

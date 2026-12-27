@@ -67,6 +67,10 @@ class WorkspaceStatusProvider implements vscode.TreeDataProvider<WorkspaceStatus
   getChildren(): WorkspaceStatusItem[] {
     return this.visible ? [new WorkspaceStatusItem(this.status)] : [];
   }
+
+  dispose(): void {
+    this._onDidChange.dispose();
+  }
 }
 
 function workspaceIdFromFolder(uri: vscode.Uri): string | undefined {
