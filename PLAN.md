@@ -318,11 +318,26 @@ Product north star: **IDE does not depend on a server**. Same-origin only. See A
 | P4 | Billing metering | **deferred** | |
 | OQ10 | Cross-origin CDN shell cookies | **deferred** | same-origin product path accepted |
 
-### 4.8 Wave 0 — VS Code 1.151.1 owned web (version bump and bundle size gate)
+### 4.8 VS Code 1.151 upgrade + browser-native runtimes + on-demand remote backends (Cloudflare only)
 
-Branch `wave0-up1-up2-owned-web`. Named plan docs
-(`docs/plan-vscode-1.151-browser-runtimes*.md`) are absent on main — see
-[`docs/owned-web-151.md`](./docs/owned-web-151.md) discrepancy note.
+**Planning + lightweight POCs complete.** Full research, blockers,
+architecture, VS Code 1.151.1 dissection, and acceptance gates:
+[`docs/plan-vscode-1.151-browser-runtimes.md`](./docs/plan-vscode-1.151-browser-runtimes.md).
+Measured POCs, per-package briefs, gates, rollback, and handoff prompts:
+[`docs/plan-vscode-1.151-browser-runtimes-execution.md`](./docs/plan-vscode-1.151-browser-runtimes-execution.md).
+Owner decision (2026-12-25): hosting is **Cloudflare only, free infrastructure
+only**. Cloudflare free has no compute for REH: one-click remote connects a
+user-owned server through a Cloudflare gateway/connector; Workers Paid /
+Cloudflare Containers are out of scope. Owned web bundle is **split under the
+25 MiB static-file limit**. unkernel code can live in the same public repo
+under a nested dir with its own license (no license review gate); pinned Node
+LTS is baked into the ZCode image. Wisp (if used) runs on the user's connected
+machine, not Cloudflare Workers.
+
+Wave 0 execution on this branch (consolidated PR): version bump done, bundle
+size gate FAIL, browser runtime spike PASS (Chrome-scoped), free connector
+spike FAIL fail-closed pending a live deploy. Rows below track the executed
+state; the plan docs above govern remaining packages.
 
 | ID | Work package | Status | Last note |
 | --- | --- | --- | --- |

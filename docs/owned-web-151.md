@@ -2,16 +2,16 @@
 
 Branch: `wave0-up1-up2-owned-web` · Base: `origin/main` @ `4c31290`
 
-## Discrepancy noted (fail-closed)
+## Plan reconciliation
 
-The Wave 0 assignment named `docs/plan-vscode-1.151-browser-runtimes.md` and
-`docs/plan-vscode-1.151-browser-runtimes-execution.md` §6.2, plus PLAN.md
-§4.8. None exist on `origin/main` (PLAN.md ends at §4.7; no `1.151` string
-anywhere in the tree). version bump and bundle size gate below therefore follow the assignment's stated
-specifics plus the in-tree upgrade procedure in [vscode-pin.md](./vscode-pin.md),
-and this gap is recorded rather than papered over with invented plan text.
-If §6.2 later lands on main with different steps, it governs and this file
-must be reconciled.
+The execution plan (`docs/plan-vscode-1.151-browser-runtimes-execution.md`
+§6.2) and design plan were not on `origin/main` when this work started;
+they existed only in checkpoint commit `5c1d0bd`. Both documents now land
+verbatim on this branch, and PLAN.md §4.8 carries the plan's owner-decision
+intro above the executed tracker rows. The version bump and bundle size
+gate below followed §6.2's steps (read from that checkpoint text, plus the
+in-tree upgrade procedure in [vscode-pin.md](./vscode-pin.md)); no plan
+text was invented. Remaining packages follow the landed plan docs.
 
 ## Version bump 1.129.0 → 1.151.1
 

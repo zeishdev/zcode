@@ -1,6 +1,6 @@
 # browser spike report — ZCode unkernel image + JSPI/COEP browser feasibility
 
-**Package:** browser runtime spike (execution plan §3 browser runtime spike / brief §6.3) · **Branch:** `wave0-browser-spike-image-jspi-spike`
+**Package:** browser runtime spike (execution plan §3 browser runtime spike / brief §6.3) · **Branch:** `wave0-wb9-image-jspi-spike`
 **Gate verdict: PASS** — offline rebuilt image boots in a Chrome worker with
 2 CPUs; Node/npm/JS run with guest network disabled; every served file is
 within Cloudflare's 26,214,400 B cap (target ≤ 20 MiB met); browser matrix
@@ -10,10 +10,11 @@ blockers below); build is reproducible byte-for-byte.
 ## Discrepancies from the brief (noted, execution plan governed)
 
 - The brief assumes `docs/plan-vscode-1.151-browser-runtimes{,-execution}.md`
-  and PLAN §4.8 exist on `origin/main`. They do **not** (main at `4c31290`):
-  the plans exist only in checkpoint commit `5c1d0bd`. §6.3/§3-browser runtime spike were
-  followed literally from that text. PLAN.md here gets a browser runtime spike row in §4.6
-  (the existing WB-track section) instead of a new §4.8.
+  and PLAN §4.8 exist on `origin/main`. They did not (main at `4c31290`):
+  the plans existed only in checkpoint commit `5c1d0bd`, from which §6.3 /
+  §3-browser runtime spike were followed literally. Both plan documents now
+  land verbatim on this branch and PLAN.md §4.8 carries the plan intro; the
+  executed tracker row for this spike remains in §4.6 below.
 - Execution plan §3 step 2 says remove/override `/usr/lib/kw/bin/{node,npm}`
   shims. Measured: those files are supplied by the unkernel **base** overlay
   at boot and win over image contents (our image symlinks
