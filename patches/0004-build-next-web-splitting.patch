@@ -1,0 +1,59 @@
+diff --git a/build/next/index.ts b/build/next/index.ts
+index 8afff11..550933c 100644
+--- a/build/next/index.ts
++++ b/build/next/index.ts
+@@ -571,10 +571,54 @@ async function bundleToOutput(outDir: string, doMinify: boolean, doNls: boolean,
+ 
+ 		buildResults.push({ outPath, result });
+ 	};
++	// ZCode (UP5): build the CSS-bundling web entries (workbench + sessions
++	// mains) in ONE esbuild build with splitting, so shared core code lands
++	// in common chunks instead of being duplicated into two ~26.7 MB entry
++	// bundles that exceed the 25 MiB static-file deploy cap. Entry output
++	// paths are unchanged; chunks land in chunks/ and are imported by the
++	// entries via relative ESM imports. All other entries keep per-entry
++	// builds. ZCODE_WEB_SPLITTING=0 disables (falls back to per-entry builds).
++	const bundleWebEntriesWithSplitting = async () => {
++		const cssEntries = allEntryPoints.filter(e => bundleCssEntryPoints.has(e));
++		if (process.env['ZCODE_WEB_SPLITTING'] === '0' || cssEntries.length < 2) {
++			await Promise.all(cssEntries.map(bundleEntryPoint));
++			return;
++		}
++		console.log(`[bundle] web splitting: ${cssEntries.join(', ')}`);
++		const plugins: esbuild.Plugin[] = [contentMapperPlugin];
++		if (doNls) {
++			plugins.unshift(nlsPlugin({
++				baseDir: path.join(REPO_ROOT, SRC_DIR),
++				collector: nlsCollector,
++			}));
++		}
++		const result = await esbuild.build({
++			...getBundleOptions(doMinify, 'neutral'),
++			entryPoints: cssEntries.map(entryPoint => ({
++				in: path.join(REPO_ROOT, SRC_DIR, `${entryPoint}.ts`),
++				out: entryPoint,
++			})),
++			outdir: path.join(REPO_ROOT, outDir),
++			splitting: true,
++			chunkNames: 'chunks/chunk-[hash]',
++			loader: bundleAssetLoaders,
++			assetNames: 'media/[name]',
++			plugins,
++		});
++		buildResults.push({ outPath: path.join(REPO_ROOT, outDir, `${cssEntries[0]}.js`), result });
++	};
++
+ 	if (mobile) {
+ 		for (const entryPoint of allEntryPoints) {
+ 			await bundleEntryPoint(entryPoint);
+ 		}
++	} else if (target === 'web') {
++		await bundleWebEntriesWithSplitting();
++		await Promise.all(
++			allEntryPoints
++				.filter(entryPoint => !bundleCssEntryPoints.has(entryPoint))
++				.map(bundleEntryPoint)
++		);
+ 	} else {
+ 		await Promise.all(allEntryPoints.map(bundleEntryPoint));
+ 	}
