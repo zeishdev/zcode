@@ -58,12 +58,32 @@ CI runs `52010190654` → `52013958223` (2026-12-26), in order:
    `out/vs/workbench/workbench.web.main.internal.js` 53,173,371 B,
    `out/vs/sessions/sessions.web.main.internal.js` 53,150,914 B.
 
-**Gate verdict: FAIL (fail-closed).** The unminified 1.151.1 web bundle
-does not fit the 25 MiB per-file deploy limit. Minified/split packaging is
-follow-up work beyond this package; until it passes, no PR and no deploy
-of this bundle. (Unrelated monorepo `Build & test` typecheck failures in
-the same runs — missing `@zcode/protocol` types in `apps/web`/`apps/cli`,
-untouched by this diff — are pre-existing on this base.)
+**Gate verdict after run `52013958223`: FAIL.** Minified/split packaging
+followed (runs `52151367490`, `52152452317`, 2026-12-27):
+
+| Packaging stage | workbench main JS | sessions main JS | .map files shipped |
+| --- | --- | --- | --- |
+| Unminified (`vscode-web-ci`) | 53,173,371 B | 53,150,914 B | 2 over cap (112 MB / 111 MB) |
+| Upstream minified (`vscode-web-min-ci`) | 26,778,064 B | 26,734,736 B | 0 (82 stripped in staging; upstream points maps at a CDN base) |
+| + terser second pass (oversize files only) | 26,692,351 B | 26,645,250 B | 0 |
+
+Cap is 26,214,400 B (target ≤20 MiB). After minify + terser the two main
+bundles are still over by 477,951 B and 430,850 B (~1.7%).
+
+**Gate verdict: FAIL (fail-closed), unchanged.** Remaining step per
+execution plan UP5 step 1: real chunking. Upstream `build/next/bundle.ts`
+bundles each entry (`format: 'esm'`, no `splitting`) in separate builds,
+so the workbench and sessions entries each duplicate the shared core.
+Chunking means a quilt patch to `build/next` making one multi-entry
+esbuild build with `splitting: true` and bounded chunk names, loader/
+manifest updates, and browser-boot proof — substantial upstream-build
+surgery that needs its own focused effort with CI iterations; it was not
+attempted blind here. Until it passes: no deploy of this bundle (the
+deploy script already fails closed; no dogfood fallback). The monorepo
+`Build & test` / Playwright failures seen in earlier runs were separately
+fixed (missing workspace dependency edge, turbo build ordering, disposable
+status provider, Playwright exclusion from the unit-test step) and are
+green on this branch since run `52152454647`.
 
 ## Bundle size gate (isolated from feature work)
 
