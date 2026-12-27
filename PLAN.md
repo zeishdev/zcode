@@ -8,7 +8,7 @@
 | **Document purpose** | Handoff for **any agent or engineer**: architecture, how systems connect, **done / in progress / remaining** |
 | **Last updated** | 2026-08-15 (welcome/webview and repository handoff) |
 | **Canonical design RFC** | [`docs/design-dual-mode-vscode-ide.md`](./docs/design-dual-mode-vscode-ide.md) |
-| **VS Code pin** | `1.129.0` → SHA `125df467…` ([`docs/vscode-pin.md`](./docs/vscode-pin.md)) |
+| **VS Code pin** | `1.151.1` → SHA `5333c1dd…` ([`docs/vscode-pin.md`](./docs/vscode-pin.md)); bump on `wave0-up1-up2-owned-web`; bundle size gate FAIL (oversize files) — see §4.8 |
 | **Status owner** | Update this file’s **Work tracker** whenever a work package finishes or starts |
 
 ---
@@ -198,7 +198,7 @@ Optional:
 | KD11 | `@vscode/test-web` never production | |
 | KD12 | No secrets in URL; HttpOnly cookies | |
 | KD17 | Brand ZCode / CLI `zcode` | |
-| KD21 | Pin latest stable VS Code at kickoff → **1.129.0** | Dogfood web package may lag |
+| KD21 | Pin latest stable VS Code at kickoff → **1.129.0**; Wave 0 bump → **1.151.1** (branch, pending CI) | Dogfood web package may lag; shipped path must not fall back silently |
 | KD22 | Track R ∥ Track B parallel | |
 
 ---
@@ -317,6 +317,17 @@ Product north star: **IDE does not depend on a server**. Same-origin only. See A
 | P4 | Billing metering | **deferred** | |
 | OQ10 | Cross-origin CDN shell cookies | **deferred** | same-origin product path accepted |
 
+### 4.8 Wave 0 — VS Code 1.151.1 owned web (version bump and bundle size gate)
+
+Branch `wave0-up1-up2-owned-web`. Named plan docs
+(`docs/plan-vscode-1.151-browser-runtimes*.md`) are absent on main — see
+[`docs/owned-web-151.md`](./docs/owned-web-151.md) discrepancy note.
+
+| ID | Work package | Status | Last note |
+| --- | --- | --- | --- |
+| version bump | Pin bump 1.129.0 → 1.151.1 (`5333c1dd…`) | **done** | Quilt sync + patches PASS on 1.151.1 in CI (runs `52010190654`→`52013958223`); install is pnpm-based upstream — see gate record |
+| bundle size gate | Owned-bundle every-file size gate ≤26,214,400 B (target ≤20 MiB), no silent 1.91.1 fallback | **blocked** | Gate **FAIL**: bundle builds, owned marker OK, but 4 files over cap (largest `sessions.web.main.internal.js.map` 112,457,520 B; main JS ≈53 MB ×2). Minified/split packaging is follow-up work; no PR/deploy until it passes — see `docs/owned-web-151.md` |
+
 ---
 
 ## 5. Recommended work queue for the next agent
@@ -411,6 +422,7 @@ pnpm smoke            # lighter checks
 | [`docs/adr/0002-browser-remote-workspace-sync.md`](./docs/adr/0002-browser-remote-workspace-sync.md) | SA1 — bundle/tar sync for Tier 1 attach |
 | [`docs/spikes/remote-attach-no-reload.md`](./docs/spikes/remote-attach-no-reload.md) | RA0 — no-reload feasibility |
 | [`docs/vscode-pin.md`](./docs/vscode-pin.md) | Pin SHA / upgrade |
+| [`docs/owned-web-151.md`](./docs/owned-web-151.md) | version bump and bundle size gate: 1.151.1 pin + owned-bundle size gate + CI commands |
 | [`docs/quilt-workflow.md`](./docs/quilt-workflow.md) | Patch discipline |
 | [`deploy/cloudflare/README.md`](./deploy/cloudflare/README.md) | Worker deploy |
 | [`AGENTS.md`](./AGENTS.md) | Short agent bootstrap |
@@ -465,5 +477,6 @@ pnpm smoke            # lighter checks
 | 2026-08-15 | **B8f**: use the reliable built-in Welcome page on CDN-hosted VS Code Web; pass `/#https://...` repository handoffs through transient product configuration so the extension host receives them |
 | 2026-08-15 | **B8g**: stage Open VSX grammars in Cloudflare Pages (including Bazel); Explorer Workspace Status view now reports filesystem preparation, clone progress, empty workspaces, and remote connection state instead of presenting a blank tree |
 | 2026-12-26 | **browser runtime spike done**: `zcodealpine` EROFS pipeline (`scripts/unkernel/`) — Alpine 3.24.4 + pinned Node v24.24.0/npm 11.12.1 baked in, reproducible byte-identical builds; offline Node/npm/JS proven in Node and Chrome 159 (worker, cpus: 2, blob-chunk loading, COOP same-origin/COEP credentialless); 4×16 MiB chunks within the 26,214,400 B cap; Firefox/Safari recorded unverified. Report: `docs/spikes/unkernel-browser-spike.md` |
+| 2026-12-26 | **version bump and bundle size gate (branch)**: pin 1.129.0 → 1.151.1 (`5333c1dd…`); bundle size gate: every-file ≤26,214,400 B gate (20 MiB target warn), deploy dogfood fallback removed; bundle gate FAIL: 4 files over 26,214,400 B in run 52013958223 — see §4.8 |
 
 **When you complete work:** set the package **Status** to `done`, add a one-line **Last note** (commit SHA or PR), and append a row to §10.

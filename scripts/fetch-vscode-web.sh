@@ -105,7 +105,11 @@ EOF
   fi
 done
 
-log "Fetching dogfood vscode-web@${VERSION} (npm)"
+if [[ "${ZCODE_REQUIRE_OWNED:-0}" == "1" ]]; then
+  die "no owned vscode-web tree found and ZCODE_REQUIRE_OWNED=1 — refusing silent vscode-web@${VERSION} fallback. Build owned assets via CI heavy_build=web or scripts/build-web.sh --package (see docs/owned-web-151.md)"
+fi
+
+log "Fetching dogfood vscode-web@${VERSION} (npm) — local dev only, not a shipped bundle"
 log "For production, build owned assets: docs/building-vscode.md + gulp vscode-web"
 
 TMP="$(mktemp -d)"

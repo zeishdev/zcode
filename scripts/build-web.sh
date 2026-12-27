@@ -89,6 +89,41 @@ check_prereqs() {
   check_disk
 }
 
+# --- installer strategies ----------------------------------------------------
+# One retry policy for every installer: run the primary command, and only
+# on failure warn loudly and run the fallback. Each strategy is a small
+# named function so install_deps() is a dispatch table, not three copies
+# of the same attempt/fallback dance.
+try_then_fallback() { # try_then_fallback <warn-message> <primary-fn> <fallback-fn>
+  local warn_msg="$1" primary="$2" fallback="$3"
+  "$primary" || { warn "$warn_msg"; "$fallback"; }
+}
+
+pnpm_install_frozen() {
+  log "install_deps: pnpm install --frozen-lockfile (pnpm-lock.yaml at pin)"
+  pnpm install --frozen-lockfile
+}
+pnpm_install_unfrozen() {
+  log "install_deps: pnpm install (unfrozen retry)"
+  pnpm install
+}
+npm_ci_strict() {
+  log "install_deps: npm ci attempt 1"
+  npm ci --no-audit --no-fund
+}
+npm_ci_legacy() {
+  log "install_deps: npm ci attempt 2 (--legacy-peer-deps)"
+  npm ci --no-audit --no-fund --legacy-peer-deps
+}
+npm_install_strict() {
+  log "install_deps: npm install attempt 1 (no lockfile at pin)"
+  npm install --no-audit --no-fund
+}
+npm_install_legacy() {
+  log "install_deps: npm install attempt 2 (--legacy-peer-deps)"
+  npm install --no-audit --no-fund --legacy-peer-deps
+}
+
 install_deps() {
   log "Installing npm deps in vendor/vscode (isolated from monorepo pnpm)"
   # @vscode/ripgrep postinstall downloads GitHub releases; anonymous 403s are common.
@@ -104,10 +139,23 @@ install_deps() {
   fi
   (
     cd "${VSCODE}"
-    if [[ -f package-lock.json ]]; then
-      npm ci --no-audit --no-fund
+    # Dispatch on the lockfile the pin actually ships:
+    # - pnpm-lock.yaml: VS Code 1.151.1 is pnpm-based (packageManager
+    #   pnpm@12.26.0; its preinstall.ts rejects npm — CI run 52012508473).
+    # - package-lock.json: upstream lockfile has a peer conflict
+    #   (@anthropic-ai/sdk ^0.82.0 vs claude-agent-sdk peer >=0.93.0).
+    # - neither (the 1.151.1 case, verified): fresh resolution hits the
+    #   same peer conflict, so the same loud legacy retry applies.
+    if [[ -f pnpm-lock.yaml ]]; then
+      corepack enable
+      try_then_fallback "pnpm install --frozen-lockfile failed; retrying unfrozen" \
+        pnpm_install_frozen pnpm_install_unfrozen
+    elif [[ -f package-lock.json ]]; then
+      try_then_fallback "npm ci failed on upstream peer conflict; retrying with --legacy-peer-deps" \
+        npm_ci_strict npm_ci_legacy
     else
-      npm install --no-audit --no-fund
+      try_then_fallback "npm install failed on upstream peer conflict; retrying with --legacy-peer-deps" \
+        npm_install_strict npm_install_legacy
     fi
   )
 }
@@ -298,6 +346,11 @@ EOF
     log "Removing intermediate ${ROOT}/vscode-web (staged to dist/vscode-web)"
     rm -rf "${ROOT}/vscode-web"
   fi
+
+  # bundle size gate gate: owned-at-pin marker + every shipped file <= 26,214,400 B.
+  # A failing gate fails the package; there is no dogfood downgrade.
+  log "Checking owned bundle size gate (scripts/check-vscode-web-size.sh)"
+  bash "${ROOT}/scripts/check-vscode-web-size.sh" "${OUT_DIR}"
 }
 
 main() {
