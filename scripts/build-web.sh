@@ -208,36 +208,65 @@ compile_web() {
   )
 }
 
-package_web() {
-  # Prefer without-mangling + vscode-web-ci: full `gulp vscode-web` runs
-  # compile-build-with-mangling which can fail typecheck on 1.129 (mangler renames
-  # private fields in test/sources). CI task uses esbuild bundle + package.
-  # Strategy (1.129):
-  # 1) vscode-web-ci — esbuild bundle + package (skips compile-build typecheck; preferred)
-  # 2) compile-build-without-mangling + vscode-web-ci
-  # 3) full vscode-web (mangler — often fails typecheck on this pin)
-  log "gulp vscode-web-ci (esbuild product package — preferred)"
-  local ok=0
-  local strategy="vscode-web-ci"
-  if (cd "${VSCODE}" && npm run gulp vscode-web-ci); then
-    ok=1
-  else
-    warn "vscode-web-ci failed — trying compile-build-without-mangling + vscode-web-ci"
-    strategy="compile-build-without-mangling+vscode-web-ci"
-    if (
-      cd "${VSCODE}"
-      npm run gulp compile-build-without-mangling && npm run gulp vscode-web-ci
-    ); then
-      ok=1
-    else
-      warn "without-mangling path failed — trying full gulp vscode-web (mangler may error)"
-      strategy="vscode-web"
-      if (cd "${VSCODE}" && npm run gulp vscode-web); then
-        ok=1
-      fi
-    fi
+# --- packaging strategies -----------------------------------------------------
+# Each strategy is one named function returning non-zero on failure;
+# package_web() tries them in order. Upstream 1.151.1 gulpfile.vscode.web.ts
+# defines minified variants (vscode-web-min-ci): esbuild minify on, source
+# maps pointed at a CDN base instead of shipped files, and packageTask
+# filters *.map out of the packaged tree. The unminified bundle measured
+# 53,173,371 B main JS + 112 MB maps (CI run 52013958223) — over the
+# 26,214,400 B deploy cap — so minified is primary, unminified is fallback
+# evidence only (the size gate will still fail it honestly).
+strategy_vscode_web_min_ci() {
+  log "strategy: gulp vscode-web-min-ci (minified esbuild bundle)"
+  (cd "${VSCODE}" && npm run gulp vscode-web-min-ci)
+}
+strategy_vscode_web_ci() {
+  log "strategy: gulp vscode-web-ci (unminified esbuild bundle)"
+  (cd "${VSCODE}" && npm run gulp vscode-web-ci)
+}
+strategy_without_mangling_min_ci() {
+  log "strategy: compile-build-without-mangling + vscode-web-min-ci"
+  (cd "${VSCODE}" && npm run gulp compile-build-without-mangling && npm run gulp vscode-web-min-ci)
+}
+strategy_vscode_web_min() {
+  log "strategy: gulp vscode-web-min (full, mangler may error)"
+  (cd "${VSCODE}" && npm run gulp vscode-web-min)
+}
+
+# Staged tree must ship no source maps and no sourceMappingURL references:
+# maps are devtools-only, the minified upstream build points them at a CDN
+# we do not proxy, and no *.map file may count against the size cap.
+strip_source_maps() {
+  local dir="$1" count
+  count=$(find "${dir}" -name '*.map' -type f | wc -l | tr -d ' ')
+  if [[ "${count}" -gt 0 ]]; then
+    log "strip_source_maps: removing ${count} .map file(s) from staged tree"
+    find "${dir}" -name '*.map' -type f -delete
   fi
+  # Drop sourceMappingURL comment lines from JS/CSS (external or dangling).
+  # Portable find/read loop (BSD grep lacks --include, BSD xargs lacks -r).
+  find "${dir}" \( -name '*.js' -o -name '*.css' \) -type f -print0 2>/dev/null \
+    | while IFS= read -r -d '' f; do
+        grep -q 'sourceMappingURL' "$f" 2>/dev/null || continue
+        perl -pi -e 's{^\s*//[#@]\s*sourceMappingURL=.*$}{}m; s{/\*#[ ]*sourceMappingURL=[^*]*\*/}{}g' "$f"
+      done || true
+}
+
+package_web() {
+  local ok=0 strategy=""
+  local strategies=(strategy_vscode_web_min_ci strategy_vscode_web_ci strategy_without_mangling_min_ci strategy_vscode_web_min)
+  local fn
+  for fn in "${strategies[@]}"; do
+    if "${fn}"; then
+      ok=1
+      strategy="${fn}"
+      break
+    fi
+    warn "packaging strategy ${fn} failed — trying next"
+  done
   [[ "${ok}" -eq 1 ]] || die "all vscode-web package strategies failed (see docs/m0d-owned-web-spike.md)"
+  log "package_web: built with ${strategy}"
 
   local built=""
   # Prefer full product package (monorepo/vscode-web) over intermediate out-vscode-web.
@@ -319,6 +348,10 @@ package_web() {
     bash "${ROOT}/scripts/stage-vscode-web-node-modules.sh" "${OUT_DIR}" || \
       warn "stage-vscode-web-node-modules failed — syntax highlighting may be monochrome"
   fi
+
+  # Ship no source maps (see strip_source_maps): packaged upstream trees
+  # already exclude them; intermediate esbuild trees do not.
+  strip_source_maps "${OUT_DIR}"
 
   cat > "${OUT_DIR}/.zcode-vscode-web.json" <<EOF
 {
