@@ -92,3 +92,7 @@ e2e/.reh-workspace/
 
 # Cloudflare Pages staged assets (built from apps/web)
 deploy/cloudflare/site/dist/
+
+# browser runtime spike unkernel image build output (scripts/unkernel/build-image.sh;
+# reproducible from pinned inputs, never commit the image/chunks)
+dist-unkernel/

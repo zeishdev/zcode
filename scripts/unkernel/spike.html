@@ -1,0 +1,142 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>browser runtime spike unkernel spike</title>
+<body>
+<pre id="out">running…</pre>
+<script type="module">
+const out = document.getElementById("out");
+const params = new URLSearchParams(location.search);
+const strategy = params.get("strategy") ?? "url"; // url | blob | blockdevice
+const useWorker = params.get("worker") !== "0";
+const cpus = Number(params.get("cpus") ?? "2");
+const result = { strategy, worker: useWorker, cpus, checks: {} };
+window.__browser-spike = { done: false, result };
+const record = (name, value) => { result.checks[name] = value; out.textContent = JSON.stringify(result, null, 1); };
+
+async function execCheck(vm, name, cmd, args = []) {
+  const t = performance.now();
+  try {
+    const r = await vm.exec(cmd, args);
+    record(name, { pass: r.exitCode === 0, exit: r.exitCode, ms: Math.round(performance.now() - t), stdout: String(r.stdout).trim().slice(0, 400), stderr: String(r.stderr).trim().slice(0, 300) });
+    return r;
+  } catch (e) {
+    record(name, { pass: false, error: String(e?.message ?? e), code: e?.code, guestCode: e?.guestCode, ms: Math.round(performance.now() - t) });
+    return null;
+  }
+}
+
+try {
+  record("environment", {
+    userAgent: navigator.userAgent,
+    crossOriginIsolated: window.crossOriginIsolated,
+    sharedArrayBuffer: typeof window.SharedArrayBuffer,
+    suspending: typeof WebAssembly.Suspending,
+    promising: typeof WebAssembly.promising,
+    jsPiNote: "checkSupport() below is the authoritative JSPI probe",
+  });
+  const rp = await fetch("/distros/zcodealpine.erofs", { headers: { Range: "bytes=0-1023" } });
+  record("rangeProbe", {
+    status: rp.status,
+    contentRange: rp.headers.get("content-range"),
+    acceptRanges: rp.headers.get("accept-ranges"),
+    contentLength: rp.headers.get("content-length"),
+    coop: rp.headers.get("cross-origin-opener-policy"),
+    coep: rp.headers.get("cross-origin-embedder-policy"),
+    corp: rp.headers.get("cross-origin-resource-policy"),
+  });
+  await rp.arrayBuffer();
+
+  const { createKernel, checkSupport } = await import("/unkernel/web.mjs");
+  const t0 = performance.now();
+  const support = await checkSupport();
+  record("checkSupport", { ...support, ms: Math.round(performance.now() - t0) });
+
+  let distro;
+  const loadMs = { start: performance.now() };
+  if (strategy === "url") {
+    distro = "/distros/zcodealpine.erofs";
+  } else {
+    const man = await (await fetch("/distros/chunks.json")).json();
+    const parts = [];
+    for (const c of man.chunks) {
+      const res = await fetch(`/distros/chunks/${c.file}`);
+      if (!res.ok) throw new Error(`chunk fetch ${c.file}: HTTP ${res.status}`);
+      parts.push(new Uint8Array(await res.arrayBuffer()));
+    }
+    loadMs.chunkFetchMs = Math.round(performance.now() - loadMs.start);
+    loadMs.imageSize = man.imageSizeBytes;
+    loadMs.chunkCount = man.chunks.length;
+    if (strategy === "blob") {
+      distro = URL.createObjectURL(new Blob(parts, { type: "application/octet-stream" }));
+    } else if (strategy === "blockdevice") {
+      const total = parts.reduce((n, p) => n + p.length, 0);
+      const offsets = [];
+      let acc = 0;
+      for (const p of parts) { offsets.push(acc); acc += p.length; }
+      distro = {
+        size: total,
+        flags: 1, // F_RO (unkernel BlockDevice)
+        readOnly: true,
+        blockSize: 512,
+        read(off, views) {
+          let written = 0;
+          for (const view of views) {
+            let viewOff = 0;
+            while (viewOff < view.length) {
+              const at = off + written + viewOff;
+              let lo = 0, hi = parts.length - 1, idx = 0;
+              while (lo <= hi) { const mid = (lo + hi) >> 1; if (offsets[mid] <= at) { idx = mid; lo = mid + 1; } else hi = mid - 1; }
+              const part = parts[idx];
+              const take = Math.min(view.length - viewOff, part.length - (at - offsets[idx]));
+              view.set(part.subarray(at - offsets[idx], at - offsets[idx] + take), viewOff);
+              viewOff += take;
+            }
+            written += view.length;
+          }
+        },
+        write() { throw new Error("read-only distro device"); },
+      };
+    } else {
+      throw new Error(`unknown strategy ${strategy}`);
+    }
+  }
+  loadMs.totalMs = Math.round(performance.now() - loadMs.start);
+  result.load = loadMs;
+
+  const bootStart = performance.now();
+  const vm = await createKernel({ distro, ...(useWorker ? { worker: true } : {}), cpus });
+  result.bootMs = Math.round(performance.now() - bootStart);
+  result.statsAfterBoot = vm.stats();
+
+  await execCheck(vm, "osRelease", "cat", ["/etc/os-release"]);
+  await execCheck(vm, "kwDistro", "cat", ["/usr/lib/kw-distro"]);
+  await execCheck(vm, "nodeVersion", "node", ["--version"]);
+  await execCheck(vm, "npmVersion", "npm", ["--version"]);
+  await execCheck(vm, "commandV", "sh", ["-lc", "command -v node; command -v npm"]);
+  await execCheck(vm, "jsRun", "node", ["-e", "const fs=require('fs');fs.writeFileSync('/tmp/zcode-browser-spike.js',\"console.log('browser-spike-file-ok',6*7)\");"]);
+  await execCheck(vm, "jsFileRun", "node", ["/tmp/zcode-browser-spike.js"]);
+  const localBin = await execCheck(vm, "localBinAbsent", "ls", ["/home/user/.local/bin"]);
+  result.checks.localBinAbsent = { ...(result.checks.localBinAbsent ?? {}), pass: localBin?.exitCode !== 0, note: "expected: ls exits nonzero, no shim install under ~/.local/bin" };
+  const shim = await execCheck(vm, "explicitShimOffline", "sh", ["-lc", "/usr/lib/kw/bin/node --version"]);
+  result.checks.explicitShimOffline = { ...(result.checks.explicitShimOffline ?? {}), pass: shim?.exitCode === 127, note: "expected 127 offline: base shim cannot download without network (and normal PATH never reaches it)" };
+  await execCheck(vm, "uname", "uname", ["-a"]);
+
+  result.statsFinal = vm.stats();
+  const c = result.checks;
+  result.pass =
+    c.checkSupport?.ok === true &&
+    c.nodeVersion?.stdout === "v24.24.0" &&
+    c.npmVersion?.stdout === "11.12.1" &&
+    c.commandV?.stdout?.includes("/usr/bin/node") &&
+    c.jsFileRun?.stdout === "browser-spike-file-ok 42" &&
+    c.localBinAbsent?.pass === true &&
+    result.statsFinal?.cpus === cpus;
+} catch (e) {
+  result.error = String(e?.stack ?? e?.message ?? e);
+  result.pass = false;
+}
+window.__browser-spike.done = true;
+out.textContent = JSON.stringify(result, null, 1);
+console.log("browser runtime spike_RESULT " + JSON.stringify(result));
+</script>
+</body>

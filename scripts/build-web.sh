@@ -89,6 +89,41 @@ check_prereqs() {
   check_disk
 }
 
+# --- installer strategies ----------------------------------------------------
+# One retry policy for every installer: run the primary command, and only
+# on failure warn loudly and run the fallback. Each strategy is a small
+# named function so install_deps() is a dispatch table, not three copies
+# of the same attempt/fallback dance.
+try_then_fallback() { # try_then_fallback <warn-message> <primary-fn> <fallback-fn>
+  local warn_msg="$1" primary="$2" fallback="$3"
+  "$primary" || { warn "$warn_msg"; "$fallback"; }
+}
+
+pnpm_install_frozen() {
+  log "install_deps: pnpm install --frozen-lockfile (pnpm-lock.yaml at pin)"
+  pnpm install --frozen-lockfile
+}
+pnpm_install_unfrozen() {
+  log "install_deps: pnpm install (unfrozen retry)"
+  pnpm install
+}
+npm_ci_strict() {
+  log "install_deps: npm ci attempt 1"
+  npm ci --no-audit --no-fund
+}
+npm_ci_legacy() {
+  log "install_deps: npm ci attempt 2 (--legacy-peer-deps)"
+  npm ci --no-audit --no-fund --legacy-peer-deps
+}
+npm_install_strict() {
+  log "install_deps: npm install attempt 1 (no lockfile at pin)"
+  npm install --no-audit --no-fund
+}
+npm_install_legacy() {
+  log "install_deps: npm install attempt 2 (--legacy-peer-deps)"
+  npm install --no-audit --no-fund --legacy-peer-deps
+}
+
 install_deps() {
   log "Installing npm deps in vendor/vscode (isolated from monorepo pnpm)"
   # @vscode/ripgrep postinstall downloads GitHub releases; anonymous 403s are common.
@@ -104,10 +139,23 @@ install_deps() {
   fi
   (
     cd "${VSCODE}"
-    if [[ -f package-lock.json ]]; then
-      npm ci --no-audit --no-fund
+    # Dispatch on the lockfile the pin actually ships:
+    # - pnpm-lock.yaml: VS Code 1.151.1 is pnpm-based (packageManager
+    #   pnpm@12.26.0; its preinstall.ts rejects npm — CI run 52012508473).
+    # - package-lock.json: upstream lockfile has a peer conflict
+    #   (@anthropic-ai/sdk ^0.82.0 vs claude-agent-sdk peer >=0.93.0).
+    # - neither (the 1.151.1 case, verified): fresh resolution hits the
+    #   same peer conflict, so the same loud legacy retry applies.
+    if [[ -f pnpm-lock.yaml ]]; then
+      corepack enable
+      try_then_fallback "pnpm install --frozen-lockfile failed; retrying unfrozen" \
+        pnpm_install_frozen pnpm_install_unfrozen
+    elif [[ -f package-lock.json ]]; then
+      try_then_fallback "npm ci failed on upstream peer conflict; retrying with --legacy-peer-deps" \
+        npm_ci_strict npm_ci_legacy
     else
-      npm install --no-audit --no-fund
+      try_then_fallback "npm install failed on upstream peer conflict; retrying with --legacy-peer-deps" \
+        npm_install_strict npm_install_legacy
     fi
   )
 }
@@ -160,36 +208,89 @@ compile_web() {
   )
 }
 
-package_web() {
-  # Prefer without-mangling + vscode-web-ci: full `gulp vscode-web` runs
-  # compile-build-with-mangling which can fail typecheck on 1.129 (mangler renames
-  # private fields in test/sources). CI task uses esbuild bundle + package.
-  # Strategy (1.129):
-  # 1) vscode-web-ci — esbuild bundle + package (skips compile-build typecheck; preferred)
-  # 2) compile-build-without-mangling + vscode-web-ci
-  # 3) full vscode-web (mangler — often fails typecheck on this pin)
-  log "gulp vscode-web-ci (esbuild product package — preferred)"
-  local ok=0
-  local strategy="vscode-web-ci"
-  if (cd "${VSCODE}" && npm run gulp vscode-web-ci); then
-    ok=1
-  else
-    warn "vscode-web-ci failed — trying compile-build-without-mangling + vscode-web-ci"
-    strategy="compile-build-without-mangling+vscode-web-ci"
-    if (
-      cd "${VSCODE}"
-      npm run gulp compile-build-without-mangling && npm run gulp vscode-web-ci
-    ); then
-      ok=1
-    else
-      warn "without-mangling path failed — trying full gulp vscode-web (mangler may error)"
-      strategy="vscode-web"
-      if (cd "${VSCODE}" && npm run gulp vscode-web); then
-        ok=1
-      fi
-    fi
+# --- packaging strategies -----------------------------------------------------
+# Each strategy is one named function returning non-zero on failure;
+# package_web() tries them in order. Upstream 1.151.1 gulpfile.vscode.web.ts
+# defines minified variants (vscode-web-min-ci): esbuild minify on, source
+# maps pointed at a CDN base instead of shipped files, and packageTask
+# filters *.map out of the packaged tree. The unminified bundle measured
+# 53,173,371 B main JS + 112 MB maps (CI run 52013958223) — over the
+# 26,214,400 B deploy cap — so minified is primary, unminified is fallback
+# evidence only (the size gate will still fail it honestly).
+strategy_vscode_web_min_ci() {
+  log "strategy: gulp vscode-web-min-ci (minified esbuild bundle)"
+  (cd "${VSCODE}" && npm run gulp vscode-web-min-ci)
+}
+strategy_vscode_web_ci() {
+  log "strategy: gulp vscode-web-ci (unminified esbuild bundle)"
+  (cd "${VSCODE}" && npm run gulp vscode-web-ci)
+}
+strategy_without_mangling_min_ci() {
+  log "strategy: compile-build-without-mangling + vscode-web-min-ci"
+  (cd "${VSCODE}" && npm run gulp compile-build-without-mangling && npm run gulp vscode-web-min-ci)
+}
+strategy_vscode_web_min() {
+  log "strategy: gulp vscode-web-min (full, mangler may error)"
+  (cd "${VSCODE}" && npm run gulp vscode-web-min)
+}
+
+# Staged tree must ship no source maps and no sourceMappingURL references:
+# maps are devtools-only, the minified upstream build points them at a CDN
+# we do not proxy, and no *.map file may count against the size cap.
+strip_source_maps() {
+  local dir="$1" count
+  count=$(find "${dir}" -name '*.map' -type f | wc -l | tr -d ' ')
+  if [[ "${count}" -gt 0 ]]; then
+    log "strip_source_maps: removing ${count} .map file(s) from staged tree"
+    find "${dir}" -name '*.map' -type f -delete
   fi
+  # Drop sourceMappingURL comment lines from JS/CSS (external or dangling).
+  # Portable find/read loop (BSD grep lacks --include, BSD xargs lacks -r).
+  find "${dir}" \( -name '*.js' -o -name '*.css' \) -type f -print0 2>/dev/null \
+    | while IFS= read -r -d '' f; do
+        grep -q 'sourceMappingURL' "$f" 2>/dev/null || continue
+        perl -pi -e 's{^\s*//[#@]\s*sourceMappingURL=.*$}{}m; s{/\*#[ ]*sourceMappingURL=[^*]*\*/}{}g' "$f"
+      done || true
+}
+
+# Second-pass minify for any staged script still over the deploy cap.
+# Upstream esbuild minification measured 26,778,064 B / 26,734,736 B on the
+# two main bundles (cap 26,214,400 B, CI run 52151367490) — ~2% over, so a
+# conservative terser pass (no property mangling, script mode) is applied
+# only to oversize files. The size gate afterwards remains decisive.
+CAP_BYTES=26214400
+shrink_oversize_js() {
+  local dir="$1"
+  [[ "${ZCODE_SKIP_TERSER:-0}" == "1" ]] && return 0
+  local f before after
+  while IFS= read -r -d '' f; do
+    before=$(wc -c < "$f" | tr -d ' ')
+    log "shrink_oversize_js: terser pass on ${f} (${before} B)"
+    if npx -y terser@5 "${f}" --compress passes=2,ecma=2022 --mangle --output "${f}.terser.tmp"; then
+      mv "${f}.terser.tmp" "${f}"
+      after=$(wc -c < "$f" | tr -d ' ')
+      log "shrink_oversize_js: ${before} -> ${after} B"
+    else
+      warn "terser failed on ${f} — left unchanged, gate will decide"
+      rm -f "${f}.terser.tmp"
+    fi
+  done < <(find "${dir}" -name '*.js' -type f -size +"${CAP_BYTES}"c -print0 2>/dev/null)
+}
+
+package_web() {
+  local ok=0 strategy=""
+  local strategies=(strategy_vscode_web_min_ci strategy_vscode_web_ci strategy_without_mangling_min_ci strategy_vscode_web_min)
+  local fn
+  for fn in "${strategies[@]}"; do
+    if "${fn}"; then
+      ok=1
+      strategy="${fn}"
+      break
+    fi
+    warn "packaging strategy ${fn} failed — trying next"
+  done
   [[ "${ok}" -eq 1 ]] || die "all vscode-web package strategies failed (see docs/m0d-owned-web-spike.md)"
+  log "package_web: built with ${strategy}"
 
   local built=""
   # Prefer full product package (monorepo/vscode-web) over intermediate out-vscode-web.
@@ -272,6 +373,11 @@ package_web() {
       warn "stage-vscode-web-node-modules failed — syntax highlighting may be monochrome"
   fi
 
+  # Ship no source maps (see strip_source_maps): packaged upstream trees
+  # already exclude them; intermediate esbuild trees do not.
+  strip_source_maps "${OUT_DIR}"
+  shrink_oversize_js "${OUT_DIR}"
+
   cat > "${OUT_DIR}/.zcode-vscode-web.json" <<EOF
 {
   "source": "owned",
@@ -298,6 +404,11 @@ EOF
     log "Removing intermediate ${ROOT}/vscode-web (staged to dist/vscode-web)"
     rm -rf "${ROOT}/vscode-web"
   fi
+
+  # bundle size gate gate: owned-at-pin marker + every shipped file <= 26,214,400 B.
+  # A failing gate fails the package; there is no dogfood downgrade.
+  log "Checking owned bundle size gate (scripts/check-vscode-web-size.sh)"
+  bash "${ROOT}/scripts/check-vscode-web-size.sh" "${OUT_DIR}"
 }
 
 main() {

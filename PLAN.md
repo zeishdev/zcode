@@ -8,7 +8,7 @@
 | **Document purpose** | Handoff for **any agent or engineer**: architecture, how systems connect, **done / in progress / remaining** |
 | **Last updated** | 2026-08-15 (welcome/webview and repository handoff) |
 | **Canonical design RFC** | [`docs/design-dual-mode-vscode-ide.md`](./docs/design-dual-mode-vscode-ide.md) |
-| **VS Code pin** | `1.129.0` → SHA `125df467…` ([`docs/vscode-pin.md`](./docs/vscode-pin.md)) |
+| **VS Code pin** | `1.151.1` → SHA `5333c1dd…` ([`docs/vscode-pin.md`](./docs/vscode-pin.md)); bump on `wave0-up1-up2-owned-web`; bundle size gate FAIL (oversize files) — see §4.8 |
 | **Status owner** | Update this file’s **Work tracker** whenever a work package finishes or starts |
 
 ---
@@ -198,7 +198,7 @@ Optional:
 | KD11 | `@vscode/test-web` never production | |
 | KD12 | No secrets in URL; HttpOnly cookies | |
 | KD17 | Brand ZCode / CLI `zcode` | |
-| KD21 | Pin latest stable VS Code at kickoff → **1.129.0** | Dogfood web package may lag |
+| KD21 | Pin latest stable VS Code at kickoff → **1.129.0**; Wave 0 bump → **1.151.1** (branch, pending CI) | Dogfood web package may lag; shipped path must not fall back silently |
 | KD22 | Track R ∥ Track B parallel | |
 
 ---
@@ -255,6 +255,7 @@ Update the **Status** column and **Last note** when you finish a package. Prefer
 | R4 | Docker image + compose | **done** | single service; polish non-root later |
 | R5 | CLI `zcode serve` | **done** | |
 | R6 | Terminal/LSP verified e2e against REH | **done** | STRICT workbench green; PTY via shortcuts+palette + `printf zcode_echo_ok`; hard-fail with `ZCODE_E2E_REH_PTY_REQUIRED=1` |
+| Free connector spike | Free connect-own-server transport spike (connector over WSS → Worker + SQLite DO) | **blocked** | Gate **FAIL (fail-closed)**: local harness 19/19 PASS (HTTP/WS proxy, 1 MiB frame, reconnect, revoke 403, no secrets in URL/argv/logs); live Workers Free deploy blocked — API token lacks Workers Scripts:Edit (code 10000), quota/billing-safety unmeasured. See `docs/spikes/free-connector-transport-spike.md` |
 
 ### 4.4 Merge — Workbench product
 
@@ -301,6 +302,7 @@ Product north star: **IDE does not depend on a server**. Same-origin only. See A
 | WB3–WB6 | Run UX, FS bridge, CSP, e2e | **done** | Run UX + CSP; dual-mode e2e extensions; import API on e2e:reh |
 | WB7 | Browser integrated terminal (Pseudoterminal) | **done** | WC shell + Pyodide REPL; terminal profiles; browser `terminal: true` |
 | WB8 | Shell startup feedback (prefetch + status) | **done** | Status bar, progress, auto-open WC shell; Pyodide warm |
+| browser runtime spike | unkernel image pipeline + JSPI/COEP browser spike (pinned Node LTS + npm baked in) | **done** | `zcodealpine` EROFS 57,708,544 B reproducible ×2; offline Node v24.24.0/npm 11.12.1 in Node + Chrome 159 worker cpus:2 (blob-chunk loading); 4×16 MiB chunks ≤ cap; Firefox/Safari recorded unverified; see `docs/spikes/unkernel-browser-spike.md` |
 | WS1 | Workspace import API + connect upload (files-v1) | **done** | `POST /v1/workspace/import` · zcode-remote upload before reload |
 | WS2 | Pre-attach flush dirty editors | **done** | part of zcode-remote connect |
 | WS3 | Detach remote→browser OPFS pull | **done** | zcode-remote disconnect: export → applyFilesV1 → reload browser |
@@ -315,6 +317,32 @@ Product north star: **IDE does not depend on a server**. Same-origin only. See A
 | P3 | microVM orchestrator (Firecracker) | **remaining** | interface sketch only |
 | P4 | Billing metering | **deferred** | |
 | OQ10 | Cross-origin CDN shell cookies | **deferred** | same-origin product path accepted |
+
+### 4.8 VS Code 1.151 upgrade + browser-native runtimes + on-demand remote backends (Cloudflare only)
+
+**Planning + lightweight POCs complete.** Full research, blockers,
+architecture, VS Code 1.151.1 dissection, and acceptance gates:
+[`docs/plan-vscode-1.151-browser-runtimes.md`](./docs/plan-vscode-1.151-browser-runtimes.md).
+Measured POCs, per-package briefs, gates, rollback, and handoff prompts:
+[`docs/plan-vscode-1.151-browser-runtimes-execution.md`](./docs/plan-vscode-1.151-browser-runtimes-execution.md).
+Owner decision (2026-12-25): hosting is **Cloudflare only, free infrastructure
+only**. Cloudflare free has no compute for REH: one-click remote connects a
+user-owned server through a Cloudflare gateway/connector; Workers Paid /
+Cloudflare Containers are out of scope. Owned web bundle is **split under the
+25 MiB static-file limit**. unkernel code can live in the same public repo
+under a nested dir with its own license (no license review gate); pinned Node
+LTS is baked into the ZCode image. Wisp (if used) runs on the user's connected
+machine, not Cloudflare Workers.
+
+Wave 0 execution on this branch (consolidated PR): version bump done, bundle
+size gate FAIL, browser runtime spike PASS (Chrome-scoped), free connector
+spike FAIL fail-closed pending a live deploy. Rows below track the executed
+state; the plan docs above govern remaining packages.
+
+| ID | Work package | Status | Last note |
+| --- | --- | --- | --- |
+| version bump | Pin bump 1.129.0 → 1.151.1 (`5333c1dd…`) | **done** | Quilt sync + patches PASS on 1.151.1 in CI (runs `52010190654`→`52013958223`); install is pnpm-based upstream — see gate record |
+| bundle size gate | Owned-bundle every-file size gate ≤26,214,400 B (target ≤20 MiB), no silent 1.91.1 fallback | **done** | Gate **PASS** (hard cap): multi-entry splitting patch `0004` — largest file `out/chunks/chunk-PCYGCQS3.js` 25,099,834 B ≤ 26,214,400 B, entries ~1.75 MB, 0 maps shipped (run `52154584164`); headless-Chrome probe imported entry + chunk OK. 20 MiB target missed by shared chunk (warn-only) — see `docs/owned-web-151.md` |
 
 ---
 
@@ -404,10 +432,13 @@ pnpm smoke            # lighter checks
 | [`deploy/docker/README.md`](./deploy/docker/README.md) | H4 Docker non-root / multi-arch |
 | [`docs/b2b-opfs-zenfs.md`](./docs/b2b-opfs-zenfs.md) | B2b OPFS primary + IDB fallback |
 | [`docs/plan-server-agnostic-ide.md`](./docs/plan-server-agnostic-ide.md) | **Active plan** — WASM runtimes + live attach |
+| [`docs/unkernel-runtime.md`](./docs/unkernel-runtime.md) | unkernel browser runtime design (browser runtime spike → follow-up runtime package): image contract, chunk serving, blob loader, shim caveat |
+| [`docs/spikes/unkernel-browser-spike.md`](./docs/spikes/unkernel-browser-spike.md) | Measured spike report: reproducible `zcodealpine` image, offline Node, Chrome/Firefox/Safari matrix |
 | [`docs/adr/0001-server-agnostic-ide.md`](./docs/adr/0001-server-agnostic-ide.md) | SA0 — IDE without server; same-origin; backends |
 | [`docs/adr/0002-browser-remote-workspace-sync.md`](./docs/adr/0002-browser-remote-workspace-sync.md) | SA1 — bundle/tar sync for Tier 1 attach |
 | [`docs/spikes/remote-attach-no-reload.md`](./docs/spikes/remote-attach-no-reload.md) | RA0 — no-reload feasibility |
 | [`docs/vscode-pin.md`](./docs/vscode-pin.md) | Pin SHA / upgrade |
+| [`docs/owned-web-151.md`](./docs/owned-web-151.md) | version bump and bundle size gate: 1.151.1 pin + owned-bundle size gate + CI commands |
 | [`docs/quilt-workflow.md`](./docs/quilt-workflow.md) | Patch discipline |
 | [`deploy/cloudflare/README.md`](./deploy/cloudflare/README.md) | Worker deploy |
 | [`AGENTS.md`](./AGENTS.md) | Short agent bootstrap |
@@ -461,5 +492,7 @@ pnpm smoke            # lighter checks
 | 2026-08-14 | **B8e**: added `zcode-welcome`; VS Code Getting Started is no longer the startup editor, and the ZCode welcome panel only accepts an HTTP(S) Git repository URL |
 | 2026-08-15 | **B8f**: use the reliable built-in Welcome page on CDN-hosted VS Code Web; pass `/#https://...` repository handoffs through transient product configuration so the extension host receives them |
 | 2026-08-15 | **B8g**: stage Open VSX grammars in Cloudflare Pages (including Bazel); Explorer Workspace Status view now reports filesystem preparation, clone progress, empty workspaces, and remote connection state instead of presenting a blank tree |
+| 2026-12-26 | **browser runtime spike done**: `zcodealpine` EROFS pipeline (`scripts/unkernel/`) — Alpine 3.24.4 + pinned Node v24.24.0/npm 11.12.1 baked in, reproducible byte-identical builds; offline Node/npm/JS proven in Node and Chrome 159 (worker, cpus: 2, blob-chunk loading, COOP same-origin/COEP credentialless); 4×16 MiB chunks within the 26,214,400 B cap; Firefox/Safari recorded unverified. Report: `docs/spikes/unkernel-browser-spike.md` |
+| 2026-12-26 | **version bump and bundle size gate (branch)**: pin 1.129.0 → 1.151.1 (`5333c1dd…`); bundle size gate: every-file ≤26,214,400 B gate (20 MiB target warn), deploy dogfood fallback removed; bundle gate FAIL: 4 files over 26,214,400 B in run 52013958223 — see §4.8 |
 
 **When you complete work:** set the package **Status** to `done`, add a one-line **Last note** (commit SHA or PR), and append a row to §10.

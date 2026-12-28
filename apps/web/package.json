@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@zcode/browser-agent": "workspace:*",
+    "@zcode/protocol": "workspace:*",
     "@zcode/shell": "workspace:*",
     "buffer": "^6.0.3"
   },

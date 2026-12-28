@@ -1,13 +1,13 @@
 diff --git a/src/vs/platform/agentHost/node/copilot/copilotSessionWrapper.ts b/src/vs/platform/agentHost/node/copilot/copilotSessionWrapper.ts
-index c89f7f23..4e529bc3 100644
+index 6fc1e1a..6e8ef3d 100644
 --- a/src/vs/platform/agentHost/node/copilot/copilotSessionWrapper.ts
 +++ b/src/vs/platform/agentHost/node/copilot/copilotSessionWrapper.ts
-@@ -16,7 +16,7 @@ export class CopilotSessionWrapper extends Disposable {
- 
+@@ -65,7 +65,7 @@ export class CopilotSessionWrapper extends Disposable {
+ 	readonly onEvent = this._onEvent.event;
  	private readonly _handledEventTypes = new Set<SessionEventType>();
  	private readonly _onUnhandledEvent = this._register(new Emitter<SessionEvent>());
 -	readonly onUnhandledEvent = this._onUnhandledEvent.event;
 +	readonly onUnhandledEvent: Event<SessionEvent> = this._onUnhandledEvent.event;
- 
- 	constructor(readonly session: CopilotSession) {
- 		super();
+ 	private readonly _onModelCallFinished = this._register(new Emitter<ICopilotModelCallFinishedEvent>());
+ 	readonly onModelCallFinished = this._onModelCallFinished.event;
+ 	private readonly _onProvisionalFusionEvent = this._register(new Emitter<CopilotProvisionalFusionEvent>());

@@ -48,10 +48,16 @@ jobs:
         run: pnpm build
 
       - name: Test
-        run: pnpm test
+        # @zcode/e2e's test script is Playwright; it needs downloaded
+        # browsers and runs in the Playwright e2e job below. Running it
+        # here (turbo test) failed 4 specs on missing chromium binary.
+        run: pnpm turbo run test --filter='!@zcode/e2e'
 
       - name: Guard against test-web in release paths
         run: bash scripts/check-no-test-web-in-release.sh
+
+      - name: bundle size gate vscode-web size gate fixtures
+        run: bash scripts/check-vscode-web-size.test.sh
 
   e2e:
     name: Playwright e2e
@@ -73,12 +79,15 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build surfaces
-        run: |
-          pnpm --filter @zcode/cli build
-          pnpm --filter @zcode/web build
-          pnpm --filter zcode-browser-fs build
-          pnpm --filter zcode-git build
-          pnpm --filter @zcode/workbench build
+        # One turbo invocation so workspace dependencies build first
+        # (^build edges); per-package `pnpm --filter X build` here failed
+        # with TS2307 on @zcode/server/@zcode/git-proxy types (base main
+        # run 52150660524 reproduced it).
+        run: >-
+          pnpm turbo run build
+          --filter=@zcode/cli --filter=@zcode/web
+          --filter=zcode-browser-fs --filter=zcode-git
+          --filter=@zcode/workbench
 
       - name: Stage vscode-web (dogfood)
         run: bash scripts/fetch-vscode-web.sh
@@ -139,7 +148,7 @@ jobs:
         run: bash scripts/build-web.sh --check
 
   # Full REH / owned web compile is intentionally manual — multi-hour, large disk.
-  # Node 24 matches vendor/vscode/.nvmrc (pin 1.129).
+  # Node 24 matches vendor/vscode/.nvmrc (pin 1.151.1).
   # Trigger: Actions → CI → Run workflow → heavy_build = reh | web | reh-and-e2e
   vscode-reh-build:
     name: VS Code REH build (manual)
@@ -208,16 +217,27 @@ jobs:
       - name: build-web check
         run: bash scripts/build-web.sh --check
 
+      # Native VS Code deps need system headers at install time:
+      # native-keymap needs X11 (run 52011814664), kerberos needs
+      # gssapi.h from libkrb5-dev (run 52013250420).
+      - name: Install native build headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-dev libxkbfile-dev libkrb5-dev
+
       - name: Package owned vscode-web
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash scripts/build-web.sh --package
 
-      - name: Verify owned marker
+      - name: Verify owned marker + bundle size gate size gate
         run: |
           test -f dist/vscode-web/.zcode-vscode-web.json
           grep -q '"source": "owned"' dist/vscode-web/.zcode-vscode-web.json
-          test -f dist/vscode-web/out/vs/loader.js
+          test -f dist/vscode-web/out/vs/workbench/workbench.web.main.internal.js \
+            || test -f dist/vscode-web/out/vs/loader.js
+          # Every shipped file <= 26,214,400 B (target 20 MiB warn); pin must match docs/vscode-pin.md
+          bash scripts/check-vscode-web-size.sh dist/vscode-web
 
       - name: Upload dist/vscode-web
         uses: actions/upload-artifact@v4
